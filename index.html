@@ -1110,6 +1110,7 @@
             </span>
           </div>
 
+          <button class="btn-pause" id="btn-hud-sound" aria-label="Sonido" title="Activar/Silenciar sonido" style="font-size:15px;">🔊</button>
           <button class="btn-pause" id="btn-fullscreen" aria-label="Pantalla completa" title="Pantalla completa" style="font-size:15px;">⛶</button>
           <button class="btn-pause" id="btn-pause" aria-label="Pausa">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
@@ -1405,14 +1406,33 @@
         }, 175);
       }
 
+      let iosAudioUnlocked = false;
+      const iosSilentAudio = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
+      iosSilentAudio.playsInline = true;
+
       function unlockIOSAudio() {
+        if (navigator.audioSession) {
+          try { navigator.audioSession.type = 'playback'; } catch (_) {}
+        }
+        if (!iosAudioUnlocked) {
+          iosAudioUnlocked = true;
+          try {
+            const p = iosSilentAudio.play();
+            if (p && p.catch) p.catch(() => { iosAudioUnlocked = false; });
+          } catch (_) {
+            iosAudioUnlocked = false;
+          }
+        }
         initAudio();
       }
-      document.addEventListener('touchstart', unlockIOSAudio, { passive: true });
-      document.addEventListener('touchend', unlockIOSAudio, { passive: true });
-      document.addEventListener('click', unlockIOSAudio, { passive: true });
+      document.addEventListener('touchstart', unlockIOSAudio);
+      document.addEventListener('touchend', unlockIOSAudio);
+      document.addEventListener('click', unlockIOSAudio);
 
       function initAudio() {
+        if (navigator.audioSession) {
+          try { navigator.audioSession.type = 'playback'; } catch (_) {}
+        }
         if (!audioCtx) {
           const AudioContext = window.AudioContext || window.webkitAudioContext;
           if (AudioContext) audioCtx = new AudioContext();
@@ -4999,10 +5019,26 @@
         tab.addEventListener('click', () => requestAnimationFrame(fitOverlayCards));
       });
 
+      const btnHudSound = document.getElementById('btn-hud-sound');
+      function syncSoundUI() {
+        btnToggleSound.textContent = soundEnabled ? '🔊 Sonido: Activado' : '🔇 Sonido: Silenciado';
+        if (btnHudSound) btnHudSound.textContent = soundEnabled ? '🔊' : '🔇';
+      }
       btnToggleSound.addEventListener('click', () => {
         soundEnabled = !soundEnabled;
-        btnToggleSound.textContent = soundEnabled ? '🔊 Sonido: Activado' : '🔇 Sonido: Silenciado';
+        if (soundEnabled) unlockIOSAudio();
+        syncSoundUI();
       });
+      if (btnHudSound) {
+        btnHudSound.addEventListener('click', () => {
+          soundEnabled = !soundEnabled;
+          if (soundEnabled) {
+            unlockIOSAudio();
+            playSound('tap');
+          }
+          syncSoundUI();
+        });
+      }
 
       function activateSkinPower() {
         if (gameState !== 'PLAYING' || selectedSkin === 'custom') return;
