@@ -1292,7 +1292,7 @@
             const g = audioCtx.createGain();
             o.type = 'triangle';
             o.frequency.setValueAtTime(mel, now);
-            g.gain.setValueAtTime(0.042, now);
+            g.gain.setValueAtTime(0.065, now);
             g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
             o.connect(g);
             g.connect(audioCtx.destination);
@@ -1305,7 +1305,7 @@
             const gb = audioCtx.createGain();
             ob.type = 'sine';
             ob.frequency.setValueAtTime(bass, now);
-            gb.gain.setValueAtTime(0.055, now);
+            gb.gain.setValueAtTime(0.08, now);
             gb.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
             ob.connect(gb);
             gb.connect(audioCtx.destination);
@@ -1317,19 +1317,41 @@
         }, 175);
       }
 
+      function unlockIOSAudio() {
+        initAudio();
+      }
+      document.addEventListener('touchstart', unlockIOSAudio, { passive: true });
+      document.addEventListener('touchend', unlockIOSAudio, { passive: true });
+      document.addEventListener('click', unlockIOSAudio, { passive: true });
+
       function initAudio() {
         if (!audioCtx) {
           const AudioContext = window.AudioContext || window.webkitAudioContext;
           if (AudioContext) audioCtx = new AudioContext();
         }
-        if (audioCtx && audioCtx.state === 'suspended') {
-          audioCtx.resume();
+        if (audioCtx) {
+          if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+            audioCtx.resume().catch(() => {});
+          }
+          // Desbloqueo de audio en iOS Safari con buffer silencioso de 1 muestra
+          try {
+            const buf = audioCtx.createBuffer(1, 1, 22050);
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            src.connect(audioCtx.destination);
+            src.start(0);
+          } catch (_) {}
         }
         startMusic();
       }
 
       function playSound(type) {
-        if (!soundEnabled || !audioCtx) return;
+        if (!soundEnabled) return;
+        if (!audioCtx) initAudio();
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+          audioCtx.resume().catch(() => {});
+        }
         const now = audioCtx.currentTime;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -1337,18 +1359,31 @@
         gain.connect(audioCtx.destination);
 
         if (type === 'tap') {
+          // Climp agudo + micro-golpe grave táctil
           osc.type = 'triangle';
-          osc.frequency.setValueAtTime(680, now);
-          osc.frequency.exponentialRampToValueAtTime(240, now + 0.028);
-          gain.gain.setValueAtTime(0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+          osc.frequency.setValueAtTime(840, now);
+          osc.frequency.exponentialRampToValueAtTime(290, now + 0.036);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
           osc.start(now);
-          osc.stop(now + 0.032);
+          osc.stop(now + 0.042);
+
+          const thump = audioCtx.createOscillator();
+          const tGain = audioCtx.createGain();
+          thump.type = 'sine';
+          thump.frequency.setValueAtTime(115, now);
+          thump.frequency.exponentialRampToValueAtTime(48, now + 0.045);
+          tGain.gain.setValueAtTime(0.16, now);
+          tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+          thump.connect(tGain);
+          tGain.connect(audioCtx.destination);
+          thump.start(now);
+          thump.stop(now + 0.05);
         } else if (type === 'jump') {
           osc.type = 'triangle';
-          osc.frequency.setValueAtTime(230, now);
-          osc.frequency.exponentialRampToValueAtTime(510, now + 0.13);
-          gain.gain.setValueAtTime(0.13, now);
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(540, now + 0.13);
+          gain.gain.setValueAtTime(0.20, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
           osc.start(now);
           osc.stop(now + 0.15);
