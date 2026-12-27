@@ -1359,197 +1359,185 @@
       const pauseOverlay = document.getElementById('pause-overlay');
       const endOverlay = document.getElementById('end-overlay');
 
-      // ================= AUDIO Y MÚSICA SINTETIZADA (WEB AUDIO API) =================
-      let audioCtx = null;
+      // ================= AUDIO Y MÚSICA HTML5 WAV (100% COMPATIBLE CON IPHONE/ANDROID/PC) =================
       let soundEnabled = true;
-      let musicInterval = null;
-      let musicStep = 0;
+      let audioUnlocked = false;
+      const SR = 22050;
+      const sfxPools = {};
+      let musicAudio = null;
 
-      const MELODY_NOTES = [523.25, 0, 659.25, 783.99, 659.25, 587.33, 523.25, 0, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 0];
-      const BASS_NOTES = [130.81, 0, 196.0, 130.81, 146.83, 0, 220.0, 146.83, 164.81, 0, 246.94, 164.81, 196.0, 0, 146.83, 196.0];
-
-      function startMusic() {
-        if (musicInterval) return;
-        musicInterval = setInterval(() => {
-          if (!soundEnabled || !audioCtx || gameState !== 'PLAYING') return;
-          const now = audioCtx.currentTime;
-          const mel = MELODY_NOTES[musicStep % MELODY_NOTES.length];
-          const bass = BASS_NOTES[musicStep % BASS_NOTES.length];
-
-          if (mel > 0) {
-            const o = audioCtx.createOscillator();
-            const g = audioCtx.createGain();
-            o.type = 'triangle';
-            o.frequency.setValueAtTime(mel, now);
-            g.gain.setValueAtTime(0.065, now);
-            g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-            o.connect(g);
-            g.connect(audioCtx.destination);
-            o.start(now);
-            o.stop(now + 0.17);
-          }
-
-          if (bass > 0) {
-            const ob = audioCtx.createOscillator();
-            const gb = audioCtx.createGain();
-            ob.type = 'sine';
-            ob.frequency.setValueAtTime(bass, now);
-            gb.gain.setValueAtTime(0.08, now);
-            gb.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-            ob.connect(gb);
-            gb.connect(audioCtx.destination);
-            ob.start(now);
-            ob.stop(now + 0.16);
-          }
-
-          musicStep++;
-        }, 175);
+      function buildWavUrl(samples) {
+        const len = samples.length;
+        const buf = new ArrayBuffer(44 + len);
+        const view = new DataView(buf);
+        const writeStr = (off, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + len, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // mono
+        view.setUint32(24, SR, true);
+        view.setUint32(28, SR, true);
+        view.setUint16(32, 1, true);
+        view.setUint16(34, 8, true); // 8-bit unsigned PCM
+        writeStr(36, 'data');
+        view.setUint32(40, len, true);
+        for (let i = 0; i < len; i++) {
+          const v = Math.max(-1, Math.min(1, samples[i]));
+          view.setUint8(44 + i, Math.round((v * 0.5 + 0.5) * 255));
+        }
+        return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
       }
 
-      let iosAudioUnlocked = false;
-      const iosSilentAudio = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
-      iosSilentAudio.playsInline = true;
+      function synthWave(durSec, fn) {
+        const n = Math.floor(SR * durSec);
+        const arr = new Float32Array(n);
+        for (let i = 0; i < n; i++) arr[i] = fn(i / SR, durSec);
+        return buildWavUrl(arr);
+      }
+
+      function oscVal(type, phase) {
+        const p = phase - Math.floor(phase);
+        if (type === 'sine') return Math.sin(p * Math.PI * 2);
+        if (type === 'triangle') return 1 - 4 * Math.abs(p - 0.5);
+        if (type === 'square') return p < 0.5 ? 1 : -1;
+        return 2 * p - 1;
+      }
+
+      function initAudioAssets() {
+        if (musicAudio) return;
+        const defs = {
+          tap: synthWave(0.048, (t, d) => {
+            const env = Math.max(0, 1 - t / d);
+            const f1 = 840 * Math.pow(290 / 840, t / d);
+            const f2 = 115 * Math.pow(48 / 115, t / d);
+            return (oscVal('triangle', t * f1) * 0.42 + oscVal('sine', t * f2) * 0.40) * env;
+          }),
+          jump: synthWave(0.14, (t, d) => {
+            const env = Math.max(0, 1 - t / d);
+            const f = 240 * Math.pow(540 / 240, t / d);
+            return oscVal('triangle', t * f) * 0.48 * env;
+          }),
+          land: synthWave(0.075, (t, d) => {
+            const env = Math.max(0, 1 - t / d);
+            const f = 120 * Math.pow(52 / 120, t / d);
+            return oscVal('sine', t * f) * 0.35 * env;
+          }),
+          coin: synthWave(0.18, (t, d) => {
+            const env = Math.max(0, 1 - t / d);
+            const f = t < 0.055 ? 920 : 1240;
+            return oscVal('sine', t * f) * 0.38 * env;
+          }),
+          gem: synthWave(0.29, (t, d) => {
+            const env = Math.max(0, 1 - t / d);
+            const f = t < 0.08 ? 660 : (t < 0.16 ? 880 : 1320);
+            return oscVal('sine', t * f) * 0.42 * env;
+          }),
+          stomp: synthWave(0.13, (t, d) => {
+            const env = Math.max(0, 1 - t / d);
+            const f = 185 * Math.pow(68 / 185, t / d);
+            return oscVal('square', t * f) * 0.30 * env;
+          }),
+          hurt: synthWave(0.24, (t, d) => {
+            const env = Math.max(0, 1 - t / d);
+            const f = 210 - (125 * t / d);
+            return oscVal('sawtooth', t * f) * 0.32 * env;
+          }),
+          win: synthWave(0.58, (t) => {
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            const idx = Math.min(3, Math.floor(t / 0.10));
+            const localT = t - idx * 0.10;
+            const env = Math.max(0, 1 - localT / 0.28);
+            return oscVal('triangle', t * notes[idx]) * 0.42 * env;
+          })
+        };
+
+        Object.keys(defs).forEach(k => {
+          const pool = [];
+          for (let i = 0; i < 3; i++) {
+            const a = new Audio(defs[k]);
+            a.preload = 'auto';
+            a.playsInline = true;
+            pool.push(a);
+          }
+          sfxPools[k] = { pool, idx: 0 };
+        });
+
+        const MEL = [523.25, 0, 659.25, 783.99, 659.25, 587.33, 523.25, 0, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 0];
+        const BAS = [130.81, 0, 196.0, 130.81, 146.83, 0, 220.0, 146.83, 164.81, 0, 246.94, 164.81, 196.0, 0, 146.83, 196.0];
+        const stepDur = 0.175;
+        const musicUrl = synthWave(MEL.length * stepDur, (t) => {
+          const step = Math.floor(t / stepDur) % MEL.length;
+          const lt = t - step * stepDur;
+          const env = Math.max(0, 1 - lt / stepDur);
+          let v = 0;
+          if (MEL[step] > 0) v += oscVal('triangle', t * MEL[step]) * 0.15 * env;
+          if (BAS[step] > 0) v += oscVal('sine', t * BAS[step]) * 0.18 * env;
+          return v;
+        });
+        musicAudio = new Audio(musicUrl);
+        musicAudio.loop = true;
+        musicAudio.volume = 0.45;
+        musicAudio.playsInline = true;
+      }
+
+      function syncMusicState() {
+        if (!musicAudio) return;
+        if (soundEnabled && gameState === 'PLAYING') {
+          if (musicAudio.paused) musicAudio.play().catch(() => {});
+        } else {
+          if (!musicAudio.paused) musicAudio.pause();
+        }
+      }
 
       function unlockIOSAudio() {
         if (navigator.audioSession) {
           try { navigator.audioSession.type = 'playback'; } catch (_) {}
         }
-        if (!iosAudioUnlocked) {
-          iosAudioUnlocked = true;
+        initAudioAssets();
+        if (!audioUnlocked) {
+          audioUnlocked = true;
           try {
-            const p = iosSilentAudio.play();
-            if (p && p.catch) p.catch(() => { iosAudioUnlocked = false; });
-          } catch (_) {
-            iosAudioUnlocked = false;
-          }
+            Object.values(sfxPools).forEach(entry => {
+              entry.pool.forEach(a => {
+                a.muted = true;
+                const p = a.play();
+                if (p && p.then) {
+                  p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; });
+                } else {
+                  a.pause(); a.currentTime = 0; a.muted = false;
+                }
+              });
+            });
+          } catch (_) {}
         }
-        initAudio();
+        syncMusicState();
       }
       document.addEventListener('touchstart', unlockIOSAudio);
       document.addEventListener('touchend', unlockIOSAudio);
       document.addEventListener('click', unlockIOSAudio);
 
       function initAudio() {
-        if (navigator.audioSession) {
-          try { navigator.audioSession.type = 'playback'; } catch (_) {}
-        }
-        if (!audioCtx) {
-          const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (AudioContext) audioCtx = new AudioContext();
-        }
-        if (audioCtx) {
-          if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
-            audioCtx.resume().catch(() => {});
-          }
-          // Desbloqueo de audio en iOS Safari con buffer silencioso de 1 muestra
-          try {
-            const buf = audioCtx.createBuffer(1, 1, 22050);
-            const src = audioCtx.createBufferSource();
-            src.buffer = buf;
-            src.connect(audioCtx.destination);
-            src.start(0);
-          } catch (_) {}
-        }
-        startMusic();
+        unlockIOSAudio();
       }
 
       function playSound(type) {
         if (!soundEnabled) return;
-        if (!audioCtx) initAudio();
-        if (!audioCtx) return;
-        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
-          audioCtx.resume().catch(() => {});
-        }
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-
-        if (type === 'tap') {
-          // Climp agudo + micro-golpe grave táctil
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(840, now);
-          osc.frequency.exponentialRampToValueAtTime(290, now + 0.036);
-          gain.gain.setValueAtTime(0.18, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-          osc.start(now);
-          osc.stop(now + 0.042);
-
-          const thump = audioCtx.createOscillator();
-          const tGain = audioCtx.createGain();
-          thump.type = 'sine';
-          thump.frequency.setValueAtTime(115, now);
-          thump.frequency.exponentialRampToValueAtTime(48, now + 0.045);
-          tGain.gain.setValueAtTime(0.16, now);
-          tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
-          thump.connect(tGain);
-          tGain.connect(audioCtx.destination);
-          thump.start(now);
-          thump.stop(now + 0.05);
-        } else if (type === 'jump') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(240, now);
-          osc.frequency.exponentialRampToValueAtTime(540, now + 0.13);
-          gain.gain.setValueAtTime(0.20, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-          osc.start(now);
-          osc.stop(now + 0.15);
-        } else if (type === 'land') {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(110, now);
-          osc.frequency.exponentialRampToValueAtTime(55, now + 0.06);
-          gain.gain.setValueAtTime(0.09, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-          osc.start(now);
-          osc.stop(now + 0.08);
-        } else if (type === 'coin') {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(920, now);
-          osc.frequency.setValueAtTime(1240, now + 0.055);
-          gain.gain.setValueAtTime(0.11, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-          osc.start(now);
-          osc.stop(now + 0.18);
-        } else if (type === 'gem') {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(660, now);
-          osc.frequency.setValueAtTime(880, now + 0.07);
-          osc.frequency.setValueAtTime(1320, now + 0.14);
-          gain.gain.setValueAtTime(0.14, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
-          osc.start(now);
-          osc.stop(now + 0.31);
-        } else if (type === 'stomp') {
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(175, now);
-          osc.frequency.exponentialRampToValueAtTime(70, now + 0.12);
-          gain.gain.setValueAtTime(0.11, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-          osc.start(now);
-          osc.stop(now + 0.14);
-        } else if (type === 'hurt') {
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(210, now);
-          osc.frequency.linearRampToValueAtTime(85, now + 0.22);
-          gain.gain.setValueAtTime(0.13, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-          osc.start(now);
-          osc.stop(now + 0.25);
-        } else if (type === 'win') {
-          [523, 659, 784, 1046].forEach((freq, i) => {
-            const o = audioCtx.createOscillator();
-            const g = audioCtx.createGain();
-            o.type = 'triangle';
-            o.connect(g);
-            g.connect(audioCtx.destination);
-            o.frequency.setValueAtTime(freq, now + i * 0.09);
-            g.gain.setValueAtTime(0.13, now + i * 0.09);
-            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.26);
-            o.start(now + i * 0.09);
-            o.stop(now + i * 0.09 + 0.27);
-          });
-        }
+        initAudioAssets();
+        const entry = sfxPools[type];
+        if (!entry) return;
+        const a = entry.pool[entry.idx];
+        entry.idx = (entry.idx + 1) % entry.pool.length;
+        try {
+          a.muted = false;
+          a.currentTime = 0;
+          a.volume = type === 'tap' ? 0.7 : 0.85;
+          a.play().catch(() => {});
+        } catch (_) {}
       }
 
       // ================= CONFIGURACIÓN DEL PERSONAJE =================
@@ -4905,11 +4893,13 @@
         hudEl.style.display = 'block';
         resetPlayerAndLevel();
         gameState = 'PLAYING';
+        syncMusicState();
       }
 
       function openPause() {
         if (gameState !== 'PLAYING') return;
         gameState = 'PAUSED';
+        syncMusicState();
         document.getElementById('pause-objectives').innerHTML = renderObjectivesHTML();
         pauseOverlay.classList.remove('hidden');
       }
@@ -4917,6 +4907,7 @@
       function resumeGame() {
         pauseOverlay.classList.add('hidden');
         gameState = 'PLAYING';
+        syncMusicState();
       }
 
       function openCreator() {
@@ -4925,6 +4916,7 @@
         hudEl.style.display = 'none';
         creatorOverlay.classList.remove('hidden');
         gameState = 'CREATOR';
+        syncMusicState();
         renderShop();
         renderCardsAlbum();
         renderMapPins();
@@ -4932,6 +4924,7 @@
       }
 
       function showEndScreen(won, timeOut = false) {
+        syncMusicState();
         const playBtn = document.getElementById('btn-play-again');
         let unlockedNextZone = false;
         let nextZoneObj = null;
@@ -5023,6 +5016,7 @@
       function syncSoundUI() {
         btnToggleSound.textContent = soundEnabled ? '🔊 Sonido: Activado' : '🔇 Sonido: Silenciado';
         if (btnHudSound) btnHudSound.textContent = soundEnabled ? '🔊' : '🔇';
+        syncMusicState();
       }
       btnToggleSound.addEventListener('click', () => {
         soundEnabled = !soundEnabled;
