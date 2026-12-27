@@ -2292,6 +2292,8 @@
       let enemies = [];
       let particles = [];
       let windRings = [];
+      let vipPassDrops = [];
+      let heartPickups = [];
       let checkpoint = { x: 0, y: 0, reached: false };
       let ambientMotes = [];
       let petals = [];
@@ -2390,6 +2392,13 @@
           card,
           collected: false
         }));
+
+        // 1 Corazón de vida por partida a mitad del camino hacia la meta
+        const heartSpot = findSafeSpot(Math.round(worldWidth * 0.52));
+        heartPickups = [
+          { x: heartSpot.x, y: heartSpot.y, collected: false }
+        ];
+        vipPassDrops = [];
 
         // Checkpoint (banderín dominicano a mitad del nivel)
         const cpSpot = findSafeSpot(Math.round(worldWidth * 0.48));
@@ -2650,6 +2659,7 @@
         player.scaleX = 1;
         player.scaleY = 1;
         windRings = [];
+        vipPassDrops = [];
         player.powerCooldown = 0;
         projectiles = [];
         const pBtn = document.getElementById('btn-power');
@@ -2691,7 +2701,7 @@
       // ================= HUD =================
       function updateHUD() {
         const extraHeart = ['doctor_doom', 'captain_america', 'wolverine'].includes(selectedSkin) ? 1 : 0;
-        const maxHearts = currentDiff.lives + extraHeart;
+        const maxHearts = Math.max(currentDiff.lives + extraHeart, player.lives);
         let heartsHTML = '';
         for (let i = 0; i < maxHearts; i++) {
           const lost = i >= player.lives ? 'heart-lost' : '';
@@ -3802,6 +3812,60 @@
           ctx.restore();
         });
 
+        // Corazón de vida (1 por partida a mitad del camino)
+        heartPickups.forEach(hp => {
+          if (hp.collected) return;
+          const bob = Math.sin(time * 4.5 + hp.x * 0.02) * 5;
+          const pulse = 1 + Math.sin(time * 6) * 0.08;
+          ctx.save();
+          ctx.translate(hp.x, hp.y + bob);
+          ctx.scale(pulse, pulse);
+          const hGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+          hGlow.addColorStop(0, 'rgba(239, 68, 68, 0.72)');
+          hGlow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          ctx.fillStyle = hGlow;
+          ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+
+          ctx.fillStyle = '#ef4444';
+          ctx.strokeStyle = '#fecaca';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(0, 10);
+          ctx.bezierCurveTo(-14, 1, -13, -12, -5, -12);
+          ctx.bezierCurveTo(-1, -12, 0, -7, 0, -7);
+          ctx.bezierCurveTo(0, -7, 1, -12, 5, -12);
+          ctx.bezierCurveTo(13, -12, 14, 1, 0, 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Pases VIP rebotando (estilo estrella de Mario)
+        vipPassDrops.forEach(vp => {
+          ctx.save();
+          ctx.translate(vp.x, vp.y);
+          ctx.rotate(Math.sin(time * 8) * 0.16);
+          const vGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+          vGlow.addColorStop(0, 'rgba(250, 204, 21, 0.85)');
+          vGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          ctx.fillStyle = vGlow;
+          ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+
+          ctx.fillStyle = '#f59e0b';
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(-14, -9, 28, 18, 4); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1e1b4b';
+          ctx.font = '800 9px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('VIP', 0, 0.5);
+          ctx.textAlign = 'start';
+          ctx.textBaseline = 'alphabetic';
+          ctx.restore();
+        });
+
         // Power-ups: Mangú (Inmortalidad) y Mofongo (Súper Velocidad)
         powerups.forEach(pw => {
           if (pw.collected) return;
@@ -4447,12 +4511,18 @@
                 player.vy = -5.5;
                 score += 50;
                 addWalletCoins(50);
-                addVipPasses(1);
-                playSound('win');
+                vipPassDrops.push({
+                  x: s.x + s.w / 2,
+                  y: s.y + 8,
+                  vx: player.facing >= 0 ? 3.2 : -3.2,
+                  vy: -7.5,
+                  life: 14
+                });
+                playSound('coin');
                 spawnParticles(s.x + s.w / 2, s.y + s.h / 2, '#d97706', 12, 4);
                 spawnParticles(s.x + s.w / 2, s.y + s.h / 2, '#fde047', 10, 3.5);
                 updateHUD();
-                showToast(`🎫 ¡Caja VIP rota! +1 Pase VIP (Total: ${vipPasses}) +50 🪙`);
+                showToast('🎫 ¡Atrapa el Pase VIP antes de que se escape!');
               } else {
                 player.y = s.y - player.h;
                 if (!wasOnGround && player.vy > 6.5) {
@@ -4470,12 +4540,18 @@
                 boxes = boxes.filter(b => !b.broken);
                 score += 50;
                 addWalletCoins(50);
-                addVipPasses(1);
-                playSound('win');
+                vipPassDrops.push({
+                  x: s.x + s.w / 2,
+                  y: s.y + 8,
+                  vx: player.facing >= 0 ? 3.2 : -3.2,
+                  vy: -7.5,
+                  life: 14
+                });
+                playSound('coin');
                 spawnParticles(s.x + s.w / 2, s.y + s.h / 2, '#d97706', 12, 4);
                 spawnParticles(s.x + s.w / 2, s.y + s.h / 2, '#fde047', 10, 3.5);
                 updateHUD();
-                showToast(`🎫 ¡Caja VIP rota! +1 Pase VIP (Total: ${vipPasses}) +50 🪙`);
+                showToast('🎫 ¡Atrapa el Pase VIP antes de que se escape!');
               } else {
                 player.y = s.y + s.h;
                 player.vy = 0;
@@ -4486,6 +4562,49 @@
 
         if (player.onGround && Math.abs(player.vx) > 2.6 && Math.random() < 0.25) {
           spawnParticles(player.x + player.w / 2, player.y + player.h - 2, 'rgba(235,210,180,0.7)', 1, 1.2);
+        }
+
+        // Corazón de vida (1 por partida)
+        heartPickups.forEach(hp => {
+          if (!hp.collected && circleRectOverlap(hp.x, hp.y, 18, player)) {
+            hp.collected = true;
+            player.lives = Math.min(6, player.lives + 1);
+            playSound('gem');
+            spawnParticles(hp.x, hp.y, '#ef4444', 14, 3.6);
+            updateHUD();
+            showToast('❤️ ¡Corazón recogido! +1 Vida');
+          }
+        });
+
+        // Física y recogida de Pases VIP rebotando (estilo estrella de Mario)
+        for (let i = vipPassDrops.length - 1; i >= 0; i--) {
+          const vp = vipPassDrops[i];
+          vp.life -= dt;
+          vp.vy += 0.44;
+          if (vp.vy > 10) vp.vy = 10;
+          vp.x += vp.vx;
+          vp.y += vp.vy;
+
+          for (const p of allPlatforms) {
+            if (vp.vy > 0 && vp.x > p.x && vp.x < p.x + p.w && vp.y + 10 >= p.y && vp.y - vp.vy + 10 <= p.y + 10) {
+              vp.y = p.y - 10;
+              vp.vy = -7.2;
+              break;
+            }
+          }
+          if (vp.x < 16 || vp.x > worldWidth - 16) vp.vx *= -1;
+
+          if (circleRectOverlap(vp.x, vp.y, 20, player)) {
+            addVipPasses(1);
+            playSound('win');
+            spawnParticles(vp.x, vp.y, '#facc15', 16, 4);
+            showToast(`🎫 ¡Pase VIP atrapado! (Total: ${vipPasses})`);
+            vipPassDrops.splice(i, 1);
+            continue;
+          }
+          if (vp.y > viewH + 120 || vp.life <= 0) {
+            vipPassDrops.splice(i, 1);
+          }
         }
 
         if (!checkpoint.reached && checkpoint.x > 0 && Math.abs((player.x + player.w / 2) - checkpoint.x) < 38) {
@@ -4744,6 +4863,7 @@
         player.scaleX = 1;
         player.scaleY = 1;
         windRings = [];
+        vipPassDrops = [];
         player.lives--;
         playSound('hurt');
         updateHUD();
