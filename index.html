@@ -1180,6 +1180,12 @@
             </div>
 
             <div class="opt-group">
+              <label>Cabello (sin gorra)</label>
+              <div class="pill-row" id="opt-hair"></div>
+              <div class="swatch-row" id="opt-hair-color" style="margin-top:6px;"></div>
+            </div>
+
+            <div class="opt-group">
               <label>Gorra / Sombrero</label>
               <div class="pill-row" id="opt-hat"></div>
               <div class="swatch-row" id="opt-hat-color" style="margin-top:6px;"></div>
@@ -1663,6 +1669,8 @@
       const charConfig = {
         gender: 'male',
         skin: '#d99b66',
+        hairType: 'short',
+        hairColor: '#3b2314',
         hatType: 'cap_back',
         hatColor: '#374151',
         shirt: '#f8fafc',
@@ -1675,7 +1683,14 @@
         { id: 'female', label: '👧 Chica' }
       ];
       const SKIN_OPTIONS = ['#f5cba7', '#d99b66', '#a86b3e', '#6e3f20'];
+      const HAIR_TYPES = [
+        { id: 'none', label: 'Sin pelo' },
+        { id: 'short', label: 'Corto' },
+        { id: 'long', label: 'Largo' }
+      ];
+      const HAIR_COLORS = ['#1c1410', '#3b2314', '#78350f', '#d97706', '#b91c1c'];
       const HAT_TYPES = [
+        { id: 'none', label: 'Sin gorra' },
         { id: 'cap_back', label: 'Gorra atrás' },
         { id: 'cap_front', label: 'Gorra frente' },
         { id: 'cana', label: 'Sombrero Cana' }
@@ -2690,15 +2705,19 @@
         const legSwing = inAir ? 0.42 : runCycle * 0.48;
 
         const isFemale = cfg.gender === 'female';
+        const showHair = cfg.hatType === 'none' && cfg.hairType !== 'none';
+        const hairCol = cfg.hairColor || '#3b2314';
 
-        // Coleta / cabello largo detrás si es chica
-        if (isFemale) {
+        // Cabello largo detrás del cuerpo (solo visible sin gorra/sombrero)
+        if (showHair && cfg.hairType === 'long') {
           targetCtx.save();
           targetCtx.translate(-12, -48);
-          targetCtx.rotate(0.18 + runCycle * 0.14);
-          drawShadedBlock(targetCtx, -8, -2, 11, 22, 5, '#3b2314', outline, 2);
-          targetCtx.fillStyle = cfg.hatColor || '#ec4899';
-          targetCtx.fillRect(-3, -2, 4, 4);
+          targetCtx.rotate(0.14 + runCycle * 0.14);
+          drawShadedBlock(targetCtx, -8, -4, 12, 24, 5, hairCol, outline, 2);
+          if (isFemale) {
+            targetCtx.fillStyle = cfg.hatColor || '#ec4899';
+            targetCtx.fillRect(-3, -2, 4, 4);
+          }
           targetCtx.restore();
         }
 
@@ -2751,9 +2770,17 @@
 
         drawShadedBlock(targetCtx, -13, -54, 26, 22, 6, cfg.skin, outline, 2.2);
 
+        if (showHair) {
+          // Cabello superior (corto o largo) — se oculta automáticamente al poner gorra/sombrero
+          drawShadedBlock(targetCtx, -14, -58, 28, 9, 4.5, hairCol, outline, 2);
+          if (cfg.hairType === 'long') {
+            drawShadedBlock(targetCtx, -14, -53, 9, 13, 3.5, hairCol, outline, 1.6);
+          } else {
+            drawShadedBlock(targetCtx, -14, -53, 6, 8, 2.5, hairCol, outline, 1.5);
+          }
+        }
+
         if (isFemale) {
-          // Flequillo / mechón lateral y rubor suave
-          drawShadedBlock(targetCtx, -13, -54, 10, 12, 4, '#3b2314', outline, 1.6);
           targetCtx.fillStyle = 'rgba(244, 114, 182, 0.38)';
           targetCtx.beginPath();
           targetCtx.ellipse(-1.5, -40, 3, 1.8, 0, 0, Math.PI * 2);
@@ -4507,8 +4534,29 @@
 
       // ================= INTERFAZ DEL CREADOR Y MAPA DE RD =================
       function initCreatorUI() {
-        renderPills('opt-gender', GENDER_OPTIONS, () => charConfig.gender, v => { charConfig.gender = v; selectedSkin = 'custom'; });
+        renderPills('opt-gender', GENDER_OPTIONS, () => charConfig.gender, v => {
+          charConfig.gender = v;
+          if (v === 'female' && charConfig.hairType === 'short') charConfig.hairType = 'long';
+          selectedSkin = 'custom';
+          renderPills('opt-hair', HAIR_TYPES, () => charConfig.hairType, hv => {
+            charConfig.hairType = hv;
+            if (hv !== 'none') {
+              charConfig.hatType = 'none';
+              renderPills('opt-hat', HAT_TYPES, () => charConfig.hatType, tv => { charConfig.hatType = tv; selectedSkin = 'custom'; });
+            }
+            selectedSkin = 'custom';
+          });
+        });
         renderSwatches('opt-skin', SKIN_OPTIONS, () => charConfig.skin, v => { charConfig.skin = v; selectedSkin = 'custom'; });
+        renderPills('opt-hair', HAIR_TYPES, () => charConfig.hairType, v => {
+          charConfig.hairType = v;
+          if (v !== 'none') {
+            charConfig.hatType = 'none';
+            renderPills('opt-hat', HAT_TYPES, () => charConfig.hatType, tv => { charConfig.hatType = tv; selectedSkin = 'custom'; });
+          }
+          selectedSkin = 'custom';
+        });
+        renderSwatches('opt-hair-color', HAIR_COLORS, () => charConfig.hairColor, v => { charConfig.hairColor = v; selectedSkin = 'custom'; });
         renderPills('opt-hat', HAT_TYPES, () => charConfig.hatType, v => { charConfig.hatType = v; selectedSkin = 'custom'; });
         renderSwatches('opt-hat-color', HAT_COLORS, () => charConfig.hatColor, v => { charConfig.hatColor = v; selectedSkin = 'custom'; });
         renderSwatches('opt-shirt', SHIRT_COLORS, () => charConfig.shirt, v => { charConfig.shirt = v; selectedSkin = 'custom'; });
