@@ -2645,38 +2645,44 @@
         const outline = '#1c1410';
         const legSwing = inAir ? 0.42 : runCycle * 0.48;
 
+        // Pierna lejana (adelantada)
         targetCtx.save();
-        targetCtx.translate(-5, -16);
-        targetCtx.rotate(-legSwing);
-        drawShadedBlock(targetCtx, -5, 0, 10, 13, 3, cfg.pants, outline, 2);
-        drawShadedBlock(targetCtx, -5, 10, 12.5, 6, 2.5, '#334155', outline, 2);
-        targetCtx.fillStyle = '#fff';
-        targetCtx.fillRect(-3, 14, 9, 1.5);
-        targetCtx.restore();
-
-        targetCtx.save();
-        targetCtx.translate(5, -16);
+        targetCtx.translate(3.5, -16);
         targetCtx.rotate(legSwing);
-        drawShadedBlock(targetCtx, -5, 0, 10, 13, 3, cfg.pants, outline, 2);
-        drawShadedBlock(targetCtx, -5, 10, 12.5, 6, 2.5, '#1e293b', outline, 2);
+        drawShadedBlock(targetCtx, -4.5, 0, 9.5, 13, 3, cfg.pants, outline, 2);
+        drawShadedBlock(targetCtx, -4.5, 10, 12, 6, 2.5, '#334155', outline, 2);
         targetCtx.fillStyle = '#fff';
-        targetCtx.fillRect(-3, 14, 9, 1.5);
+        targetCtx.fillRect(-2.5, 14, 8.5, 1.5);
         targetCtx.restore();
 
+        // Pierna cercana
         targetCtx.save();
-        targetCtx.translate(-9, -30);
-        targetCtx.rotate(legSwing * 0.95);
+        targetCtx.translate(-3.5, -16);
+        targetCtx.rotate(-legSwing);
+        drawShadedBlock(targetCtx, -4.5, 0, 9.5, 13, 3, cfg.pants, outline, 2);
+        drawShadedBlock(targetCtx, -4.5, 10, 12, 6, 2.5, '#1e293b', outline, 2);
+        targetCtx.fillStyle = '#fff';
+        targetCtx.fillRect(-2.5, 14, 8.5, 1.5);
+        targetCtx.restore();
+
+        // Brazo lejano (detrás del pecho, lado frontal +x)
+        targetCtx.save();
+        targetCtx.translate(7.5, -30);
+        targetCtx.rotate(-legSwing * 0.95);
         drawShadedBlock(targetCtx, -4, 0, 8, 12, 3, cfg.shirt, outline, 2);
         drawShadedBlock(targetCtx, -3.5, 9.5, 7, 6.5, 3, cfg.skin, outline, 1.8);
         targetCtx.restore();
 
+        // Torso
         drawShadedBlock(targetCtx, -11, -33, 22, 19, 4, cfg.shirt, outline, 2.2);
 
-        drawPatch(targetCtx, -5.5, -28.5, 13, 8.5, cfg.patch);
+        // Parche en el pecho (hacia el frente +x)
+        drawPatch(targetCtx, -1, -28.5, 11, 8, cfg.patch);
 
+        // Brazo cercano (hombro lateral/trasero -x, nunca tapa el pecho)
         targetCtx.save();
-        targetCtx.translate(9, -30);
-        targetCtx.rotate(-legSwing * 0.95);
+        targetCtx.translate(-7.5, -30);
+        targetCtx.rotate(legSwing * 0.95);
         drawShadedBlock(targetCtx, -4, 0, 8, 12, 3, cfg.shirt, outline, 2);
         drawShadedBlock(targetCtx, -3.5, 9.5, 7, 6.5, 3, cfg.skin, outline, 1.8);
         targetCtx.restore();
@@ -2850,10 +2856,10 @@
         drawShadedBlock(targetCtx, -5, 10, 12.5, 6, 2.5, '#0f172a', outline, 2);
         targetCtx.restore();
 
-        // Brazo trasero
+        // Brazo lejano (detrás del pecho)
         targetCtx.save();
-        targetCtx.translate(-9, -30);
-        targetCtx.rotate(legSwing * 0.95);
+        targetCtx.translate(7.5, -30);
+        targetCtx.rotate(-legSwing * 0.95);
         drawShadedBlock(targetCtx, -4, 0, 8, 12, 3, st.shirt, outline, 2);
         drawShadedBlock(targetCtx, -3.5, 9.5, 7, 6.5, 3, st.skin, outline, 1.8);
         targetCtx.restore();
@@ -2937,8 +2943,8 @@
 
         // Brazo delantero + armas/escudos/garras
         targetCtx.save();
-        targetCtx.translate(9, -30);
-        targetCtx.rotate(-legSwing * 0.95);
+        targetCtx.translate(-7.5, -30);
+        targetCtx.rotate(legSwing * 0.95);
         if (st.bat) {
           targetCtx.save();
           targetCtx.translate(0, 12);
