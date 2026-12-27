@@ -2283,11 +2283,35 @@
           e.vx *= currentDiff.enemyMult;
         });
 
+        // Helper para colocar power-ups y cartas sobre suelo firme sin chocar con cajas ni caer en huecos
+        function findSafeSpot(targetX) {
+          const groundPlats = platforms.filter(p => p.type === 'stone' && p.w >= 140 && Math.abs(p.y - groundY) < 4);
+          let best = groundPlats[0] || platforms[0];
+          let bestDist = Infinity;
+          for (const p of groundPlats) {
+            const center = p.x + p.w / 2;
+            const d = Math.abs(center - targetX);
+            if (d < bestDist) {
+              bestDist = d;
+              best = p;
+            }
+          }
+          const minX = best.x + 48;
+          const maxX = Math.max(minX, best.x + best.w - 48);
+          let sx = Math.max(minX, Math.min(maxX, targetX));
+          let sy = best.y - 44;
+          const blockingBox = boxes.find(b => Math.abs((b.x + b.w / 2) - sx) < 42);
+          if (blockingBox) {
+            sy = blockingBox.y - 40;
+          }
+          return { x: Math.round(sx), y: Math.round(sy) };
+        }
+
         // Solo 1 power-up por partida: o 1 Mangú o 1 Mofongo (aleatorio, nunca ambos)
         const chosenPowerupKind = Math.random() < 0.5 ? 'mangu' : 'mofongo';
         const powerupSpots = [
-          { x: Math.min(960, worldWidth * 0.2), y: groundY - 42 },
-          { x: Math.min(2690, worldWidth * 0.5), y: groundY - 170 }
+          findSafeSpot(Math.round(worldWidth * 0.20)),
+          findSafeSpot(Math.round(worldWidth * 0.50))
         ];
         const chosenSpot = powerupSpots[Math.floor(Math.random() * powerupSpots.length)];
         powerups = [
@@ -2300,9 +2324,9 @@
         const pool = missingPool.length >= cardCount ? missingPool : DOMINICAN_CARDS;
         const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, cardCount);
         const cardSpots = [
-          { x: Math.round(worldWidth * 0.22), y: groundY - 46 },
-          { x: Math.round(worldWidth * 0.52), y: groundY - 46 },
-          { x: Math.round(worldWidth * 0.78), y: groundY - 46 }
+          findSafeSpot(Math.round(worldWidth * 0.24)),
+          findSafeSpot(Math.round(worldWidth * 0.54)),
+          findSafeSpot(Math.round(worldWidth * 0.78))
         ].sort(() => Math.random() - 0.5);
         worldCards = shuffled.map((card, idx) => ({
           x: cardSpots[idx].x,
@@ -3457,11 +3481,14 @@
             ctx.fillRect(p.x, p.y + p.h, p.w, 8);
             ctx.fillStyle = '#6b3e1f';
             ctx.fillRect(p.x, p.y, p.w, p.h);
-            for (let tx = p.x; tx < p.x + p.w - 4; tx += 19) {
-              ctx.fillStyle = tx % 38 === 0 ? '#9c6334' : '#8a552a';
-              ctx.fillRect(tx + 1, p.y + 1, 16, p.h - 4);
+            for (let tx = p.x + 2; tx < p.x + p.w - 2; tx += 19) {
+              const pw = Math.min(16, (p.x + p.w - 2) - tx);
+              if (pw <= 0) break;
+              const idx = Math.floor((tx - p.x) / 19);
+              ctx.fillStyle = idx % 2 === 0 ? '#9c6334' : '#8a552a';
+              ctx.fillRect(tx, p.y + 1, pw, p.h - 4);
               ctx.fillStyle = 'rgba(255, 230, 180, 0.25)';
-              ctx.fillRect(tx + 1, p.y + 1, 16, 2);
+              ctx.fillRect(tx, p.y + 1, pw, 2);
             }
             ctx.strokeStyle = p.moving ? '#38bdf8' : '#331c0b';
             ctx.lineWidth = p.moving ? 2.4 : 2;
