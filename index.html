@@ -3541,8 +3541,24 @@
 
         drawColonialGoal();
 
-        if (player.mofongoTimer > 0 && Math.abs(player.vx) > 3 && Math.random() < 0.45) {
-          spawnParticles(player.x + player.w / 2, player.y + player.h - 14, '#fb923c', 1, 1.5);
+        if (player.mofongoTimer > 0) {
+          const rainbowCols = ['#facc15', '#38bdf8', '#f472b6', '#4ade80', '#fb923c', '#a855f7'];
+          const spawnCount = Math.abs(player.vx) > 1.5 ? 2 : (Math.random() < 0.25 ? 1 : 0);
+          for (let s = 0; s < spawnCount; s++) {
+            const col = rainbowCols[Math.floor(Math.random() * rainbowCols.length)];
+            particles.push({
+              x: player.x + player.w / 2 - player.facing * (8 + Math.random() * 10),
+              y: player.y + 10 + Math.random() * (player.h - 14),
+              vx: -player.facing * (0.8 + Math.random() * 1.8),
+              vy: (Math.random() - 0.5) * 1.2,
+              r: 3.5 + Math.random() * 3.5,
+              color: col,
+              star: Math.random() < 0.65,
+              rot: Math.random() * Math.PI,
+              life: 1,
+              decay: 0.032 + Math.random() * 0.02
+            });
+          }
         }
 
         powerups.forEach(pw => {
@@ -3692,17 +3708,41 @@
         });
 
         // Aura dorada si tiene el Mangú (Inmortalidad)
+        // Aura multicolor cuando tiene Mofongo activo (súper velocidad)
+        if (player.mofongoTimer > 0) {
+          const blinkOk = player.mofongoTimer > 2.5 || Math.floor(time * 12) % 2 === 0;
+          if (blinkOk) {
+            ctx.save();
+            const hue1 = Math.floor((time * 420) % 360);
+            const hue2 = (hue1 + 120) % 360;
+            const mGlow = ctx.createRadialGradient(
+              player.x + player.w / 2, player.y + player.h / 2, 4,
+              player.x + player.w / 2, player.y + player.h / 2, 44
+            );
+            mGlow.addColorStop(0, `hsla(${hue1}, 95%, 62%, 0.65)`);
+            mGlow.addColorStop(0.55, `hsla(${hue2}, 95%, 58%, 0.32)`);
+            mGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = mGlow;
+            ctx.beginPath();
+            ctx.arc(player.x + player.w / 2, player.y + player.h / 2, 44, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Aura metálica azul-plateada cuando tiene Mangú activo (armadura indestructible)
         if (player.manguTimer > 0) {
           ctx.save();
           const pGlow = ctx.createRadialGradient(
             player.x + player.w / 2, player.y + player.h / 2, 6,
-            player.x + player.w / 2, player.y + player.h / 2, 42
+            player.x + player.w / 2, player.y + player.h / 2, 40
           );
-          pGlow.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
-          pGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          pGlow.addColorStop(0, 'rgba(226, 232, 240, 0.52)');
+          pGlow.addColorStop(0.6, 'rgba(56, 189, 248, 0.22)');
+          pGlow.addColorStop(1, 'rgba(148, 163, 184, 0)');
           ctx.fillStyle = pGlow;
           ctx.beginPath();
-          ctx.arc(player.x + player.w / 2, player.y + player.h / 2, 42, 0, Math.PI * 2);
+          ctx.arc(player.x + player.w / 2, player.y + player.h / 2, 40, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
@@ -3712,6 +3752,40 @@
             ctx, player.x, player.y, player.w, player.h,
             player.facing, player.animTime, Math.abs(player.vx) > 0.3, !player.onGround, charConfig
           );
+        }
+
+        // Armadura de metal visible sobre el personaje cuando come Mangú
+        if (player.manguTimer > 0) {
+          const armorBlink = player.manguTimer > 2.5 || Math.floor(time * 12) % 2 === 0;
+          if (armorBlink) {
+            ctx.save();
+            const isMoving = Math.abs(player.vx) > 0.3;
+            const inAir = !player.onGround;
+            const bob = isMoving && !inAir ? Math.abs(Math.sin(player.animTime * 14)) * 3.2 : (inAir ? -2 : Math.sin(player.animTime * 3) * 1);
+            ctx.translate(player.x + player.w / 2, player.y + player.h - bob);
+            ctx.scale(player.facing, 1);
+
+            // Casco metálico con visera (deja ver los ojos)
+            drawShadedBlock(ctx, -14, -57, 28, 11, 5, '#94a3b8', '#1e293b', 2);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(-10, -55, 16, 2.5);
+            // Protector lateral del casco
+            drawShadedBlock(ctx, -14, -48, 7, 13, 2, '#64748b', '#1e293b', 1.8);
+
+            // Coraza de acero en el pecho + hombrera brillante
+            drawShadedBlock(ctx, -11.5, -33.5, 23, 19.5, 4, '#94a3b8', '#1e293b', 2.2);
+            ctx.fillStyle = '#f1f5f9';
+            ctx.fillRect(-4, -31, 12, 3);
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(4, -24, 3, 0, Math.PI * 2); ctx.fill();
+            // Hombrera metálica
+            drawShadedBlock(ctx, -11, -33, 9, 8, 3, '#cbd5e1', '#1e293b', 1.8);
+
+            // Botas metálicas
+            drawShadedBlock(ctx, -8, -7, 11, 7, 2.5, '#64748b', '#1e293b', 1.8);
+            drawShadedBlock(ctx, -1, -7, 11, 7, 2.5, '#94a3b8', '#1e293b', 1.8);
+            ctx.restore();
+          }
         }
 
         // Proyectiles y armas lanzadas (Mjolnir, Escudo, Bate, Pelota, Rayos)
@@ -3745,7 +3819,25 @@
         particles.forEach(pt => {
           ctx.globalAlpha = Math.max(0, pt.life);
           ctx.fillStyle = pt.color;
-          ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+          if (pt.star) {
+            ctx.save();
+            ctx.translate(pt.x, pt.y);
+            ctx.rotate((pt.rot || 0) + time * 4);
+            const rOuter = pt.r * 1.45;
+            const rInner = pt.r * 0.45;
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const rad = i % 2 === 0 ? rOuter : rInner;
+              const ang = (i * Math.PI) / 4;
+              if (i === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+              else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          } else {
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+          }
         });
         ctx.globalAlpha = 1;
 
@@ -4096,8 +4188,24 @@
         if (player.invulnTimer > 0) player.invulnTimer -= dt;
         player.animTime += dt;
 
-        if (player.mofongoTimer > 0 && Math.abs(player.vx) > 3 && Math.random() < 0.45) {
-          spawnParticles(player.x + player.w / 2, player.y + player.h - 14, '#fb923c', 1, 1.5);
+        if (player.mofongoTimer > 0) {
+          const rainbowCols = ['#facc15', '#38bdf8', '#f472b6', '#4ade80', '#fb923c', '#a855f7'];
+          const spawnCount = Math.abs(player.vx) > 1.5 ? 2 : (Math.random() < 0.25 ? 1 : 0);
+          for (let s = 0; s < spawnCount; s++) {
+            const col = rainbowCols[Math.floor(Math.random() * rainbowCols.length)];
+            particles.push({
+              x: player.x + player.w / 2 - player.facing * (8 + Math.random() * 10),
+              y: player.y + 10 + Math.random() * (player.h - 14),
+              vx: -player.facing * (0.8 + Math.random() * 1.8),
+              vy: (Math.random() - 0.5) * 1.2,
+              r: 3.5 + Math.random() * 3.5,
+              color: col,
+              star: Math.random() < 0.65,
+              rot: Math.random() * Math.PI,
+              life: 1,
+              decay: 0.032 + Math.random() * 0.02
+            });
+          }
         }
 
         powerups.forEach(pw => {
