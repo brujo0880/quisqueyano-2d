@@ -2261,6 +2261,7 @@
       let windRings = [];
       let vipPassDrops = [];
       let heartPickups = [];
+      let proceduralFlora = [];
       let checkpoint = { x: 0, y: 0, reached: false };
       let ambientMotes = [];
       let petals = [];
@@ -2403,6 +2404,10 @@
           }
         });
 
+        // Geometría procedural del terreno (dunas, colinas, acantilados) y flora orgánica por región
+        assignProceduralTerrain();
+        snapEntitiesToTerrain();
+
         ambientMotes = [];
         for (let i = 0; i < 38; i++) {
           ambientMotes.push({
@@ -2427,6 +2432,108 @@
             size: 3 + Math.random() * 2.5
           });
         }
+      }
+
+      function getTerrainY(p, wx) {
+        if (!p || !p.profile) return p ? p.y : groundY;
+        const u = Math.max(0, Math.min(1, (wx - p.x) / p.w));
+        let fade = Math.sin(u * Math.PI);
+        if (wx < 250) fade *= Math.max(0, (wx - 150) / 100);
+        if (wx > worldWidth - 360) fade *= Math.max(0, (worldWidth - 260 - wx) / 100);
+        // Aplanar suavemente bajo cajas, barriles y escalones para evitar flotaciones
+        for (const bx of boxes) {
+          if (!bx.surprise) {
+            const d = Math.abs((bx.x + bx.w / 2) - wx);
+            if (d < 62) fade *= Math.max(0, (d - 34) / 28);
+          }
+        }
+        for (const br of barrels) {
+          const d = Math.abs((br.x + 22) - wx);
+          if (d < 46) fade *= Math.max(0, (d - 22) / 24);
+        }
+        for (const st of platforms) {
+          if (st !== p && st.type === 'stone' && wx + 28 > st.x && wx - 28 < st.x + st.w) {
+            fade = 0;
+            break;
+          }
+        }
+        const pr = p.profile;
+        const wave = Math.sin(wx * pr.freq1 + pr.phase) * 0.65 + Math.sin(wx * pr.freq2 + pr.phase * 1.7) * 0.35;
+        return p.y - Math.max(-8, wave * pr.amp * fade);
+      }
+
+      function getWorldGroundY(wx) {
+        for (const p of platforms) {
+          if (p.type === 'stone' && Math.abs(p.y - groundY) < 6 && wx >= p.x && wx <= p.x + p.w) {
+            return getTerrainY(p, wx);
+          }
+        }
+        return groundY;
+      }
+
+      function assignProceduralTerrain() {
+        const th = currentZone.theme;
+        const baseAmp =
+          th === 'desert' ? 28 :
+          (th === 'mountain' || th === 'carnaval' || th === 'city') ? 22 :
+          (th === 'beach' || th === 'bay') ? 16 : 8;
+        const rng = seededRng(currentZone.num * 733 + currentSubLevel * 41);
+
+        platforms.forEach(p => {
+          if (p.type === 'stone' && Math.abs(p.y - groundY) < 4 && p.w >= 240) {
+            p.profile = {
+              amp: baseAmp * (0.8 + rng() * 0.4),
+              freq1: 0.0085 + rng() * 0.004,
+              freq2: 0.021 + rng() * 0.008,
+              phase: rng() * Math.PI * 2,
+              theme: th
+            };
+          }
+        });
+
+        proceduralFlora = [];
+        platforms.forEach(p => {
+          if (!p.profile) return;
+          for (let fx = p.x + 44; fx < p.x + p.w - 44; fx += 78 + rng() * 70) {
+            if (fx < 220 || fx > worldWidth - 320) continue;
+            const fy = getTerrainY(p, fx);
+            const hasObstacle = boxes.some(b => Math.abs((b.x + b.w / 2) - fx) < 48) ||
+                                barrels.some(b => Math.abs((b.x + 22) - fx) < 42);
+            if (hasObstacle) continue;
+            const kind =
+              th === 'desert' ? (rng() < 0.55 ? 'cactus' : 'rock') :
+              (th === 'beach' || th === 'bay') ? (rng() < 0.5 ? 'starfish' : 'rock') :
+              (rng() < 0.6 ? 'tuft' : 'rock');
+            proceduralFlora.push({
+              x: Math.round(fx),
+              y: fy,
+              kind,
+              scale: 0.8 + rng() * 0.55,
+              seed: rng() * 10
+            });
+          }
+        });
+      }
+
+      function snapEntitiesToTerrain() {
+        powerups.forEach(pw => {
+          const gy = getWorldGroundY(pw.x);
+          if (pw.y > gy - 70) pw.y = gy - 40;
+        });
+        worldCards.forEach(wc => {
+          const gy = getWorldGroundY(wc.x);
+          if (wc.y > gy - 70) wc.y = gy - 44;
+        });
+        heartPickups.forEach(hp => {
+          const gy = getWorldGroundY(hp.x);
+          if (hp.y > gy - 70) hp.y = gy - 44;
+        });
+        if (checkpoint.x > 0) {
+          checkpoint.y = getWorldGroundY(checkpoint.x);
+        }
+        enemies.forEach(e => {
+          e.y = getWorldGroundY(e.x + e.w / 2) - e.h;
+        });
       }
 
       function buildSeededLevel(zone, subLevel) {
@@ -3598,18 +3705,78 @@
           if (p.x + p.w < cameraX - 80 || p.x > cameraX + viewW + 80) return;
 
           if (p.type === 'stone') {
-            ctx.fillStyle = assets.stonePattern || '#8b735b';
-            ctx.fillRect(p.x, p.y, p.w, p.h);
-            // Bordillo superior iluminado según la zona
-            ctx.fillStyle = currentZone.curb || '#d6c4a9';
-            ctx.fillRect(p.x, p.y, p.w, 10);
-            ctx.fillStyle = 'rgba(255, 245, 220, 0.45)';
-            ctx.fillRect(p.x, p.y, p.w, 2.5);
-            ctx.fillStyle = 'rgba(25, 14, 6, 0.30)';
-            ctx.fillRect(p.x, p.y + 10, p.w, 5);
-            ctx.strokeStyle = '#3b2b1e';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(p.x, p.y, p.w, p.h);
+            if (p.profile) {
+              const stepPx = 16;
+              ctx.save();
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y + p.h);
+              for (let sx = p.x; sx < p.x + p.w; sx += stepPx) {
+                ctx.lineTo(sx, getTerrainY(p, sx));
+              }
+              ctx.lineTo(p.x + p.w, getTerrainY(p, p.x + p.w));
+              ctx.lineTo(p.x + p.w, p.y + p.h);
+              ctx.closePath();
+
+              ctx.fillStyle = assets.stonePattern || '#8b735b';
+              ctx.fill();
+
+              // Sombra de profundidad inferior
+              const depthG = ctx.createLinearGradient(0, p.y - 24, 0, p.y + p.h);
+              depthG.addColorStop(0, 'rgba(255, 240, 210, 0.08)');
+              depthG.addColorStop(1, 'rgba(18, 10, 5, 0.42)');
+              ctx.fillStyle = depthG;
+              ctx.fill();
+
+              // Bordillo orgánico superior
+              ctx.beginPath();
+              for (let sx = p.x; sx < p.x + p.w; sx += stepPx) {
+                const sy = getTerrainY(p, sx);
+                if (sx === p.x) ctx.moveTo(sx, sy + 4);
+                else ctx.lineTo(sx, sy + 4);
+              }
+              ctx.lineTo(p.x + p.w, getTerrainY(p, p.x + p.w) + 4);
+              ctx.strokeStyle = currentZone.curb || '#d6c4a9';
+              ctx.lineWidth = 9;
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.stroke();
+
+              // Luz solar en la cresta y contorno oscuro
+              ctx.beginPath();
+              for (let sx = p.x; sx < p.x + p.w; sx += stepPx) {
+                const sy = getTerrainY(p, sx);
+                if (sx === p.x) ctx.moveTo(sx, sy + 1);
+                else ctx.lineTo(sx, sy + 1);
+              }
+              ctx.lineTo(p.x + p.w, getTerrainY(p, p.x + p.w) + 1);
+              ctx.strokeStyle = 'rgba(255, 248, 225, 0.45)';
+              ctx.lineWidth = 2.2;
+              ctx.stroke();
+
+              ctx.strokeStyle = '#3b2b1e';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y + p.h);
+              for (let sx = p.x; sx < p.x + p.w; sx += stepPx) {
+                ctx.lineTo(sx, getTerrainY(p, sx));
+              }
+              ctx.lineTo(p.x + p.w, getTerrainY(p, p.x + p.w));
+              ctx.lineTo(p.x + p.w, p.y + p.h);
+              ctx.stroke();
+              ctx.restore();
+            } else {
+              ctx.fillStyle = assets.stonePattern || '#8b735b';
+              ctx.fillRect(p.x, p.y, p.w, p.h);
+              ctx.fillStyle = currentZone.curb || '#d6c4a9';
+              ctx.fillRect(p.x, p.y, p.w, 10);
+              ctx.fillStyle = 'rgba(255, 245, 220, 0.45)';
+              ctx.fillRect(p.x, p.y, p.w, 2.5);
+              ctx.fillStyle = 'rgba(25, 14, 6, 0.30)';
+              ctx.fillRect(p.x, p.y + 10, p.w, 5);
+              ctx.strokeStyle = '#3b2b1e';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(p.x, p.y, p.w, p.h);
+            }
           } else if (p.type === 'bridge') {
             ctx.fillStyle = 'rgba(18, 10, 4, 0.32)';
             ctx.fillRect(p.x, p.y + p.h, p.w, 8);
@@ -3642,6 +3809,64 @@
             ctx.moveTo(p.x + p.w - 14, p.y + p.h); ctx.lineTo(p.x + p.w - 14, p.y + p.h + 26);
             ctx.stroke();
           }
+        });
+
+        // Flora y rocas procedurales sobre el terreno
+        proceduralFlora.forEach(fl => {
+          if (fl.x < cameraX - 50 || fl.x > cameraX + viewW + 50) return;
+          ctx.save();
+          ctx.translate(fl.x, fl.y);
+          ctx.scale(fl.scale, fl.scale);
+          if (fl.kind === 'rock') {
+            ctx.fillStyle = '#78716c';
+            ctx.strokeStyle = '#292524';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(-12, 2);
+            ctx.lineTo(-9, -9);
+            ctx.lineTo(-1, -13);
+            ctx.lineTo(9, -8);
+            ctx.lineTo(13, 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.beginPath();
+            ctx.moveTo(-8, -8); ctx.lineTo(-1, -12); ctx.lineTo(3, -6); ctx.closePath(); ctx.fill();
+          } else if (fl.kind === 'cactus') {
+            ctx.fillStyle = '#15803d';
+            ctx.strokeStyle = '#14532d';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.roundRect(-4, -22, 8, 23, 4); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.roundRect(-11, -15, 7, 4, 2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.roundRect(-11, -20, 4, 8, 2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.roundRect(4, -13, 7, 4, 2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.roundRect(7, -18, 4, 8, 2); ctx.fill(); ctx.stroke();
+          } else if (fl.kind === 'starfish') {
+            ctx.fillStyle = '#f97316';
+            ctx.strokeStyle = '#9a3412';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+              const r = i % 2 === 0 ? 7.5 : 3.2;
+              const a = (i * Math.PI) / 5 - Math.PI / 2;
+              if (i === 0) ctx.moveTo(Math.cos(a) * r, -3 + Math.sin(a) * r * 0.6);
+              else ctx.lineTo(Math.cos(a) * r, -3 + Math.sin(a) * r * 0.6);
+            }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+          } else {
+            // Matita / hierba tropical animada con la brisa
+            const sway = Math.sin(time * 2.5 + fl.seed) * 2;
+            ctx.strokeStyle = '#15803d';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(0, 1); ctx.quadraticCurveTo(-5 + sway, -9, -8 + sway, -13);
+            ctx.moveTo(0, 1); ctx.quadraticCurveTo(sway * 0.6, -11, sway, -16);
+            ctx.moveTo(0, 1); ctx.quadraticCurveTo(5 + sway, -9, 8 + sway, -12);
+            ctx.stroke();
+          }
+          ctx.restore();
         });
 
         barrels.forEach(b => {
@@ -4442,8 +4667,12 @@
         if (player.x < 0) player.x = 0;
         if (player.x + player.w > worldWidth) player.x = worldWidth - player.w;
 
-        // Solo muros de piedra y cajas bloquean horizontalmente (puentes/balcones son atravesables desde abajo)
+        // Solo muros de piedra planos y cajas bloquean horizontalmente (pendientes procedurales y puentes permiten subir)
         for (const s of fullSolids) {
+          if (s.type === 'stone' && s.profile) {
+            const surfY = getTerrainY(s, player.x + player.w / 2);
+            if (player.y + player.h <= surfY + 16) continue;
+          }
           if (rectOverlap(player, s)) {
             if (player.vx > 0) player.x = s.x - player.w;
             else if (player.vx < 0) player.x = s.x + s.w;
@@ -4458,6 +4687,24 @@
 
         for (const s of allPlatforms) {
           const isOneWay = s.type === 'bridge' || s.type === 'balcony';
+          if (s.type === 'stone' && s.profile) {
+            const pxCenter = player.x + player.w / 2;
+            if (pxCenter >= s.x - 6 && pxCenter <= s.x + s.w + 6) {
+              const surfY = getTerrainY(s, Math.max(s.x, Math.min(s.x + s.w, pxCenter)));
+              if (player.vy >= 0 && player.y + player.h >= surfY - (wasOnGround ? 6 : 0) && prevBottom <= surfY + 18) {
+                player.y = surfY - player.h;
+                if (!wasOnGround && player.vy > 6.5) {
+                  player.scaleX = 1.24;
+                  player.scaleY = 0.76;
+                  playSound('land');
+                  spawnParticles(pxCenter, player.y + player.h, '#d6bda0', 6, 2.2);
+                }
+                player.vy = 0;
+                player.onGround = true;
+              }
+            }
+            continue;
+          }
           if (rectOverlap(player, s)) {
             if (isOneWay) {
               if (player.vy > 0 && prevBottom <= s.y + 8) {
@@ -4553,8 +4800,9 @@
           vp.y += vp.vy;
 
           for (const p of allPlatforms) {
-            if (vp.vy > 0 && vp.x > p.x && vp.x < p.x + p.w && vp.y + 10 >= p.y && vp.y - vp.vy + 10 <= p.y + 10) {
-              vp.y = p.y - 10;
+            const surfY = (p.type === 'stone' && p.profile) ? getTerrainY(p, vp.x) : p.y;
+            if (vp.vy > 0 && vp.x > p.x && vp.x < p.x + p.w && vp.y + 10 >= surfY && vp.y - vp.vy + 10 <= surfY + 14) {
+              vp.y = surfY - 10;
               vp.vy = -7.2;
               break;
             }
@@ -4703,7 +4951,7 @@
 
         enemies.forEach(e => {
           if (!e.alive) return;
-          e.x += e.vx;
+          e.x += e.vx * step60;
           if (e.x <= e.minX) {
             e.x = e.minX;
             e.vx = Math.abs(e.vx);
@@ -4711,8 +4959,10 @@
             e.x = e.maxX - e.w;
             e.vx = -Math.abs(e.vx);
           }
-          // Rebote automático si toca algún muro de piedra o caja
+          e.y = getWorldGroundY(e.x + e.w / 2) - e.h;
+          // Rebote automático si toca algún muro de piedra plano o caja
           for (const s of fullSolids) {
+            if (s.type === 'stone' && s.profile) continue;
             if (rectOverlap(e, s)) {
               if (e.vx > 0) e.x = s.x - e.w;
               else e.x = s.x + s.w;
@@ -5785,6 +6035,10 @@
           coins.forEach(c => c.y += diff);
           powerups.forEach(pw => pw.y += diff);
           worldCards.forEach(wc => wc.y += diff);
+          heartPickups.forEach(hp => hp.y += diff);
+          vipPassDrops.forEach(vp => vp.y += diff);
+          proceduralFlora.forEach(fl => fl.y += diff);
+          if (checkpoint.x > 0) checkpoint.y += diff;
           enemies.forEach(e => e.y += diff);
           goal.y += diff;
           player.y += diff;
