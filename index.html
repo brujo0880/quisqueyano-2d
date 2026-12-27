@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Quisqueyano: Zona Colonial</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
@@ -29,7 +29,7 @@
     #game-container {
       position: relative;
       width: 100vw;
-      height: 100vh;
+      height: 100dvh;
       overflow: hidden;
       background: #24170e;
     }
@@ -51,13 +51,13 @@
 
     .hud-top {
       position: absolute;
-      top: 14px;
-      left: 16px;
-      right: 16px;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
     .glass-pill {
@@ -159,9 +159,9 @@
     /* ================= CONTROLES TÁCTILES ================= */
     .touch-controls {
       position: absolute;
-      bottom: 18px;
-      left: 18px;
-      right: 18px;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: max(16px, env(safe-area-inset-left));
+      right: max(16px, env(safe-area-inset-right));
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
@@ -850,6 +850,61 @@
       color: #cbd5e1;
     }
 
+    #rotate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+      background: radial-gradient(circle at center, #2b1b12 0%, #120b07 100%);
+      color: #fef3c7;
+    }
+
+    #rotate-overlay .rotate-icon {
+      font-size: 56px;
+      animation: tiltPhone 1.6s ease-in-out infinite;
+    }
+
+    @keyframes tiltPhone {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-90deg); }
+    }
+
+    @media (pointer: coarse) and (orientation: portrait) {
+      #rotate-overlay {
+        display: flex;
+      }
+    }
+
+    @media (max-height: 500px) and (orientation: landscape) {
+      .glass-card {
+        padding: 12px 16px;
+        max-height: 94dvh;
+      }
+      .card-header {
+        margin-bottom: 8px;
+      }
+      .card-header h1 {
+        font-size: 18px;
+      }
+      .touch-btn {
+        width: 52px;
+        height: 52px;
+      }
+      .glass-pill {
+        padding: 5px 10px;
+        gap: 6px;
+      }
+      .hud-level, .stat-item {
+        font-size: 11.5px;
+      }
+    }
+
     @media (max-width: 640px) {
       .creator-grid {
         grid-template-columns: 1fr;
@@ -885,6 +940,13 @@
   </style>
 </head>
 <body>
+  <div id="rotate-overlay" aria-live="polite">
+    <div class="rotate-icon">📱</div>
+    <h2>Gira tu teléfono en horizontal</h2>
+    <p style="font-size:14px; color:#fde68a; max-width:280px;">
+      Quisqueyano: Aventura 2D se juega únicamente en pantalla horizontal para una vista perfecta.
+    </p>
+  </div>
   <div id="game-container">
     <canvas id="gameCanvas"></canvas>
 
@@ -1787,6 +1849,7 @@
       let gameState = 'CREATOR';
       let viewW = window.innerWidth;
       let viewH = window.innerHeight;
+      let worldScale = 1;
       let worldWidth = 6400;
       const GROUND_Y_OFFSET = 98;
       let groundY = 500;
@@ -4804,10 +4867,13 @@
       bindControl('btn-power', () => { activateSkinPower(); }, () => {});
 
       function resize() {
-        viewW = window.innerWidth;
-        viewH = window.innerHeight;
-        canvas.width = viewW;
-        canvas.height = viewH;
+        const rawW = window.innerWidth;
+        const rawH = window.innerHeight;
+        canvas.width = rawW;
+        canvas.height = rawH;
+        worldScale = rawH < 560 ? rawH / 560 : 1;
+        viewW = Math.round(rawW / worldScale);
+        viewH = Math.round(rawH / worldScale);
         const oldGround = groundY;
         groundY = Math.max(360, viewH - GROUND_Y_OFFSET);
         if (gameState === 'CREATOR') {
@@ -4819,6 +4885,8 @@
           barrels.forEach(b => b.y += diff);
           gems.forEach(g => g.y += diff);
           coins.forEach(c => c.y += diff);
+          powerups.forEach(pw => pw.y += diff);
+          worldCards.forEach(wc => wc.y += diff);
           enemies.forEach(e => e.y += diff);
           goal.y += diff;
           player.y += diff;
@@ -4832,8 +4900,11 @@
         lastTs = ts;
 
         updateGame(dt);
+        ctx.save();
+        ctx.scale(worldScale, worldScale);
         drawBackground();
         drawWorld();
+        ctx.restore();
         if (gameState === 'CREATOR') {
           drawPreview();
         }
