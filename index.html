@@ -4641,8 +4641,8 @@
           selectedSkin === 'deadpool' ? 1.20 :
           selectedSkin === 'spider_man' ? 1.18 :
           selectedSkin === 'black_panther' ? 1.15 : 1;
-        const accel = (hasSpeed ? 1.18 : 0.74) * skinSpeedMult * step60;
-        const maxSpeed = (hasSpeed ? 8.4 : 5.5) * skinSpeedMult;
+        const accel = (hasSpeed ? 0.92 : 0.74) * skinSpeedMult * step60;
+        const maxSpeed = (hasSpeed ? 6.9 : 5.5) * skinSpeedMult;
         const friction = Math.pow(player.onGround ? 0.78 : 0.90, step60);
 
         if (keys.left) {
