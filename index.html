@@ -4176,6 +4176,8 @@
 
       function damagePlayer(_fellInPit) {
         tookDamage = true;
+        player.manguTimer = 0;
+        player.mofongoTimer = 0;
         player.lives--;
         playSound('hurt');
         updateHUD();
