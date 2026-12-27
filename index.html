@@ -4974,15 +4974,18 @@
       }
 
       function fitOverlayCards() {
-        const rawW = window.innerWidth;
-        const rawH = window.innerHeight;
+        const rawW = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
+        const rawH = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
         document.querySelectorAll('.overlay:not(.hidden) .glass-card').forEach(card => {
           card.style.transform = '';
           card.style.transformOrigin = 'center center';
+          card.style.maxHeight = 'none';
+          card.style.overflow = 'visible';
+          card.style.flexShrink = '0';
           const naturalH = card.scrollHeight || card.offsetHeight;
           const naturalW = card.scrollWidth || card.offsetWidth;
           if (!naturalH || !naturalW) return;
-          const s = Math.min(1, (rawH - 12) / naturalH, (rawW - 14) / naturalW);
+          const s = Math.min(1, (rawH - 10) / naturalH, (rawW - 12) / naturalW);
           if (s < 0.99) {
             card.style.transform = `scale(${s.toFixed(3)})`;
           }
@@ -4990,8 +4993,8 @@
       }
 
       function resize() {
-        const rawW = window.innerWidth;
-        const rawH = window.innerHeight;
+        const rawW = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
+        const rawH = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
         canvas.width = rawW;
         canvas.height = rawH;
         const scaleH = rawH < 560 ? rawH / 560 : 1;
@@ -5019,6 +5022,9 @@
         }
       }
       window.addEventListener('resize', resize);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', resize);
+      }
 
       let lastTs = 0;
       function loop(ts) {
@@ -5040,9 +5046,10 @@
 
       window.onload = function () {
         generateRealisticAssets();
-        resize();
         buildLevel();
         initCreatorUI();
+        resize();
+        setTimeout(fitOverlayCards, 150);
         requestAnimationFrame(loop);
       };
     })();
