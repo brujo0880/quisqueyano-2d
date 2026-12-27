@@ -1370,46 +1370,16 @@
       const pauseOverlay = document.getElementById('pause-overlay');
       const endOverlay = document.getElementById('end-overlay');
 
-      // ================= AUDIO Y MÚSICA HTML5 WAV (100% COMPATIBLE CON IPHONE/ANDROID/PC) =================
+      // ================= AUDIO Y MÚSICA ZERO-LAG (AudioBuffer + desbloqueo iOS) =================
       let soundEnabled = true;
       let audioUnlocked = false;
+      let audioCtx = null;
+      let musicGain = null;
+      let musicSource = null;
+      const sfxBuffers = {};
       const SR = 22050;
-      const sfxPools = {};
-      let musicAudio = null;
-
-      function buildWavUrl(samples) {
-        const len = samples.length;
-        const buf = new ArrayBuffer(44 + len);
-        const view = new DataView(buf);
-        const writeStr = (off, str) => {
-          for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
-        };
-        writeStr(0, 'RIFF');
-        view.setUint32(4, 36 + len, true);
-        writeStr(8, 'WAVE');
-        writeStr(12, 'fmt ');
-        view.setUint32(16, 16, true);
-        view.setUint16(20, 1, true); // PCM
-        view.setUint16(22, 1, true); // mono
-        view.setUint32(24, SR, true);
-        view.setUint32(28, SR, true);
-        view.setUint16(32, 1, true);
-        view.setUint16(34, 8, true); // 8-bit unsigned PCM
-        writeStr(36, 'data');
-        view.setUint32(40, len, true);
-        for (let i = 0; i < len; i++) {
-          const v = Math.max(-1, Math.min(1, samples[i]));
-          view.setUint8(44 + i, Math.round((v * 0.5 + 0.5) * 255));
-        }
-        return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
-      }
-
-      function synthWave(durSec, fn) {
-        const n = Math.floor(SR * durSec);
-        const arr = new Float32Array(n);
-        for (let i = 0; i < n; i++) arr[i] = fn(i / SR, durSec);
-        return buildWavUrl(arr);
-      }
+      const iosSilentAudio = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
+      iosSilentAudio.playsInline = true;
 
       function oscVal(type, phase) {
         const p = phase - Math.floor(phase);
@@ -1419,90 +1389,93 @@
         return 2 * p - 1;
       }
 
-      function initAudioAssets() {
-        if (musicAudio) return;
-        const defs = {
-          tap: synthWave(0.048, (t, d) => {
-            const env = Math.max(0, 1 - t / d);
-            const f1 = 840 * Math.pow(290 / 840, t / d);
-            const f2 = 115 * Math.pow(48 / 115, t / d);
-            return (oscVal('triangle', t * f1) * 0.42 + oscVal('sine', t * f2) * 0.40) * env;
-          }),
-          jump: synthWave(0.14, (t, d) => {
-            const env = Math.max(0, 1 - t / d);
-            const f = 240 * Math.pow(540 / 240, t / d);
-            return oscVal('triangle', t * f) * 0.48 * env;
-          }),
-          land: synthWave(0.075, (t, d) => {
-            const env = Math.max(0, 1 - t / d);
-            const f = 120 * Math.pow(52 / 120, t / d);
-            return oscVal('sine', t * f) * 0.35 * env;
-          }),
-          coin: synthWave(0.18, (t, d) => {
-            const env = Math.max(0, 1 - t / d);
-            const f = t < 0.055 ? 920 : 1240;
-            return oscVal('sine', t * f) * 0.38 * env;
-          }),
-          gem: synthWave(0.29, (t, d) => {
-            const env = Math.max(0, 1 - t / d);
-            const f = t < 0.08 ? 660 : (t < 0.16 ? 880 : 1320);
-            return oscVal('sine', t * f) * 0.42 * env;
-          }),
-          stomp: synthWave(0.13, (t, d) => {
-            const env = Math.max(0, 1 - t / d);
-            const f = 185 * Math.pow(68 / 185, t / d);
-            return oscVal('square', t * f) * 0.30 * env;
-          }),
-          hurt: synthWave(0.24, (t, d) => {
-            const env = Math.max(0, 1 - t / d);
-            const f = 210 - (125 * t / d);
-            return oscVal('sawtooth', t * f) * 0.32 * env;
-          }),
-          win: synthWave(0.58, (t) => {
-            const notes = [523.25, 659.25, 783.99, 1046.5];
-            const idx = Math.min(3, Math.floor(t / 0.10));
-            const localT = t - idx * 0.10;
-            const env = Math.max(0, 1 - localT / 0.28);
-            return oscVal('triangle', t * notes[idx]) * 0.42 * env;
-          })
-        };
+      function makeAudioBuffer(durSec, fn) {
+        const n = Math.floor(SR * durSec);
+        const buf = audioCtx.createBuffer(1, n, SR);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) ch[i] = fn(i / SR, durSec);
+        return buf;
+      }
 
-        Object.keys(defs).forEach(k => {
-          const pool = [];
-          for (let i = 0; i < 3; i++) {
-            const a = new Audio(defs[k]);
-            a.preload = 'auto';
-            a.playsInline = true;
-            pool.push(a);
-          }
-          sfxPools[k] = { pool, idx: 0 };
+      function initAudioAssets() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+        }
+        if (musicGain) return;
+
+        musicGain = audioCtx.createGain();
+        musicGain.gain.value = 0;
+        musicGain.connect(audioCtx.destination);
+
+        sfxBuffers.tap = makeAudioBuffer(0.045, (t, d) => {
+          const env = Math.max(0, 1 - t / d);
+          const f1 = 840 * Math.pow(290 / 840, t / d);
+          const f2 = 115 * Math.pow(48 / 115, t / d);
+          return (oscVal('triangle', t * f1) * 0.35 + oscVal('sine', t * f2) * 0.35) * env;
+        });
+        sfxBuffers.jump = makeAudioBuffer(0.14, (t, d) => {
+          const env = Math.max(0, 1 - t / d);
+          const f = 240 * Math.pow(540 / 240, t / d);
+          return oscVal('triangle', t * f) * 0.38 * env;
+        });
+        sfxBuffers.land = makeAudioBuffer(0.07, (t, d) => {
+          const env = Math.max(0, 1 - t / d);
+          const f = 120 * Math.pow(52 / 120, t / d);
+          return oscVal('sine', t * f) * 0.28 * env;
+        });
+        sfxBuffers.coin = makeAudioBuffer(0.18, (t, d) => {
+          const env = Math.max(0, 1 - t / d);
+          const f = t < 0.055 ? 920 : 1240;
+          return oscVal('sine', t * f) * 0.30 * env;
+        });
+        sfxBuffers.gem = makeAudioBuffer(0.28, (t, d) => {
+          const env = Math.max(0, 1 - t / d);
+          const f = t < 0.08 ? 660 : (t < 0.16 ? 880 : 1320);
+          return oscVal('sine', t * f) * 0.34 * env;
+        });
+        sfxBuffers.stomp = makeAudioBuffer(0.13, (t, d) => {
+          const env = Math.max(0, 1 - t / d);
+          const f = 185 * Math.pow(68 / 185, t / d);
+          return oscVal('square', t * f) * 0.24 * env;
+        });
+        sfxBuffers.hurt = makeAudioBuffer(0.24, (t, d) => {
+          const env = Math.max(0, 1 - t / d);
+          const f = 210 - (125 * t / d);
+          return oscVal('sawtooth', t * f) * 0.26 * env;
+        });
+        sfxBuffers.win = makeAudioBuffer(0.56, (t) => {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          const idx = Math.min(3, Math.floor(t / 0.10));
+          const localT = t - idx * 0.10;
+          const env = Math.max(0, 1 - localT / 0.28);
+          return oscVal('triangle', t * notes[idx]) * 0.34 * env;
         });
 
         const MEL = [523.25, 0, 659.25, 783.99, 659.25, 587.33, 523.25, 0, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 0];
         const BAS = [130.81, 0, 196.0, 130.81, 146.83, 0, 220.0, 146.83, 164.81, 0, 246.94, 164.81, 196.0, 0, 146.83, 196.0];
         const stepDur = 0.175;
-        const musicUrl = synthWave(MEL.length * stepDur, (t) => {
+        const musicBuf = makeAudioBuffer(MEL.length * stepDur, (t) => {
           const step = Math.floor(t / stepDur) % MEL.length;
           const lt = t - step * stepDur;
           const env = Math.max(0, 1 - lt / stepDur);
           let v = 0;
-          if (MEL[step] > 0) v += oscVal('triangle', t * MEL[step]) * 0.15 * env;
-          if (BAS[step] > 0) v += oscVal('sine', t * BAS[step]) * 0.18 * env;
+          if (MEL[step] > 0) v += oscVal('triangle', t * MEL[step]) * 0.12 * env;
+          if (BAS[step] > 0) v += oscVal('sine', t * BAS[step]) * 0.15 * env;
           return v;
         });
-        musicAudio = new Audio(musicUrl);
-        musicAudio.loop = true;
-        musicAudio.volume = 0.45;
-        musicAudio.playsInline = true;
+        musicSource = audioCtx.createBufferSource();
+        musicSource.buffer = musicBuf;
+        musicSource.loop = true;
+        musicSource.connect(musicGain);
+        musicSource.start(0);
       }
 
       function syncMusicState() {
-        if (!musicAudio) return;
-        if (soundEnabled && gameState === 'PLAYING') {
-          if (musicAudio.paused) musicAudio.play().catch(() => {});
-        } else {
-          if (!musicAudio.paused) musicAudio.pause();
-        }
+        if (!musicGain || !audioCtx) return;
+        const target = (soundEnabled && gameState === 'PLAYING') ? 0.55 : 0;
+        musicGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.04);
       }
 
       function unlockIOSAudio() {
@@ -1510,27 +1483,23 @@
           try { navigator.audioSession.type = 'playback'; } catch (_) {}
         }
         initAudioAssets();
+        if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+          audioCtx.resume().catch(() => {});
+        }
         if (!audioUnlocked) {
           audioUnlocked = true;
           try {
-            Object.values(sfxPools).forEach(entry => {
-              entry.pool.forEach(a => {
-                a.muted = true;
-                const p = a.play();
-                if (p && p.then) {
-                  p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; });
-                } else {
-                  a.pause(); a.currentTime = 0; a.muted = false;
-                }
-              });
-            });
-          } catch (_) {}
+            const p = iosSilentAudio.play();
+            if (p && p.catch) p.catch(() => { audioUnlocked = false; });
+          } catch (_) {
+            audioUnlocked = false;
+          }
         }
         syncMusicState();
       }
-      document.addEventListener('touchstart', unlockIOSAudio);
-      document.addEventListener('touchend', unlockIOSAudio);
-      document.addEventListener('click', unlockIOSAudio);
+      document.addEventListener('touchstart', unlockIOSAudio, { passive: true });
+      document.addEventListener('touchend', unlockIOSAudio, { passive: true });
+      document.addEventListener('click', unlockIOSAudio, { passive: true });
 
       function initAudio() {
         unlockIOSAudio();
@@ -1539,15 +1508,15 @@
       function playSound(type) {
         if (!soundEnabled) return;
         initAudioAssets();
-        const entry = sfxPools[type];
-        if (!entry) return;
-        const a = entry.pool[entry.idx];
-        entry.idx = (entry.idx + 1) % entry.pool.length;
+        if (!audioCtx || !sfxBuffers[type]) return;
+        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+          audioCtx.resume().catch(() => {});
+        }
         try {
-          a.muted = false;
-          a.currentTime = 0;
-          a.volume = type === 'tap' ? 0.7 : 0.85;
-          a.play().catch(() => {});
+          const src = audioCtx.createBufferSource();
+          src.buffer = sfxBuffers[type];
+          src.connect(audioCtx.destination);
+          src.start(0);
         } catch (_) {}
       }
 
