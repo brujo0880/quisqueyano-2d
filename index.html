@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1a110a" />
+  <link rel="manifest" href="manifest.json" />
   <title>Quisqueyano: Zona Colonial</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
@@ -887,8 +892,9 @@
         padding: 6px 10px;
       }
       .glass-card {
-        padding: 10px 14px;
-        max-height: 96dvh;
+        padding: 12px 16px;
+        max-height: none;
+        overflow: visible;
         border-radius: 16px;
       }
       .card-header {
@@ -1029,6 +1035,7 @@
             </span>
           </div>
 
+          <button class="btn-pause" id="btn-fullscreen" aria-label="Pantalla completa" title="Pantalla completa" style="font-size:15px;">⛶</button>
           <button class="btn-pause" id="btn-pause" aria-label="Pausa">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
               <rect x="6" y="4" width="4" height="16" rx="1.5"/>
@@ -4804,12 +4811,30 @@
         endOverlay.classList.remove('hidden');
       }
 
-      document.getElementById('btn-start-game').addEventListener('click', startGame);
-      document.getElementById('btn-pause').addEventListener('click', openPause);
+      document.getElementById('btn-start-game').addEventListener('click', () => {
+        tryEnterFullscreen();
+        startGame();
+      });
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        tryEnterFullscreen(true);
+      });
+      document.getElementById('btn-pause').addEventListener('click', () => {
+        openPause();
+        requestAnimationFrame(fitOverlayCards);
+      });
       document.getElementById('btn-resume').addEventListener('click', resumeGame);
       document.getElementById('btn-restart-pause').addEventListener('click', startGame);
-      document.getElementById('btn-edit-char-pause').addEventListener('click', openCreator);
-      document.getElementById('btn-edit-char-end').addEventListener('click', openCreator);
+      document.getElementById('btn-edit-char-pause').addEventListener('click', () => {
+        openCreator();
+        requestAnimationFrame(fitOverlayCards);
+      });
+      document.getElementById('btn-edit-char-end').addEventListener('click', () => {
+        openCreator();
+        requestAnimationFrame(fitOverlayCards);
+      });
+      document.querySelectorAll('.mode-tab').forEach(tab => {
+        tab.addEventListener('click', () => requestAnimationFrame(fitOverlayCards));
+      });
 
       btnToggleSound.addEventListener('click', () => {
         soundEnabled = !soundEnabled;
@@ -4931,6 +4956,39 @@
       bindControl('btn-jump', () => { keys.jump = true; jumpPressedBuffer = 0.14; }, () => { keys.jump = false; }, 18);
       bindControl('btn-power', () => { activateSkinPower(); }, () => {}, 22);
 
+      function tryEnterFullscreen(toggle = false) {
+        const el = document.documentElement;
+        if (toggle && document.fullscreenElement) {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+          return;
+        }
+        if (!document.fullscreenElement && el.requestFullscreen) {
+          el.requestFullscreen().then(() => {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(() => {});
+            }
+          }).catch(() => {});
+        } else if (!document.fullscreenElement && el.webkitRequestFullscreen) {
+          try { el.webkitRequestFullscreen(); } catch (_) {}
+        }
+      }
+
+      function fitOverlayCards() {
+        const rawW = window.innerWidth;
+        const rawH = window.innerHeight;
+        document.querySelectorAll('.overlay:not(.hidden) .glass-card').forEach(card => {
+          card.style.transform = '';
+          card.style.transformOrigin = 'center center';
+          const naturalH = card.scrollHeight || card.offsetHeight;
+          const naturalW = card.scrollWidth || card.offsetWidth;
+          if (!naturalH || !naturalW) return;
+          const s = Math.min(1, (rawH - 12) / naturalH, (rawW - 14) / naturalW);
+          if (s < 0.99) {
+            card.style.transform = `scale(${s.toFixed(3)})`;
+          }
+        });
+      }
+
       function resize() {
         const rawW = window.innerWidth;
         const rawH = window.innerHeight;
@@ -4941,6 +4999,7 @@
         worldScale = Math.min(scaleH, scaleW);
         viewW = Math.round(rawW / worldScale);
         viewH = Math.round(rawH / worldScale);
+        fitOverlayCards();
         const oldGround = groundY;
         groundY = Math.max(360, viewH - GROUND_Y_OFFSET);
         if (gameState === 'CREATOR') {

@@ -1,0 +1,9 @@
+{
+  "name": "Quisqueyano: Aventura 2D",
+  "short_name": "Quisqueyano",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1a110a",
+  "theme_color": "#1a110a"
+}
