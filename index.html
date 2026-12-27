@@ -894,6 +894,115 @@
       justify-content: center;
     }
 
+    #splash-overlay {
+      z-index: 50;
+      background: radial-gradient(circle at 50% 35%, rgba(62, 34, 16, 0.94), rgba(14, 9, 6, 0.98));
+      transition: opacity 0.45s ease;
+    }
+
+    #splash-overlay.splash-fade {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .splash-card {
+      max-width: 520px;
+      text-align: center;
+    }
+
+    .splash-logo-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 700px;
+      margin-bottom: 6px;
+    }
+
+    .splash-logo-3d {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      border: 2px solid rgba(253, 224, 71, 0.65);
+      box-shadow: 0 12px 30px rgba(245, 158, 11, 0.35), 0 0 24px rgba(56, 189, 248, 0.25);
+      animation: float3D 2.6s ease-in-out infinite;
+    }
+
+    @keyframes float3D {
+      0%, 100% { transform: rotateY(-14deg) rotateX(6deg) translateY(0px); }
+      50% { transform: rotateY(14deg) rotateX(-4deg) translateY(-5px); }
+    }
+
+    .splash-stage-3d {
+      width: 100%;
+      max-width: 440px;
+      height: 92px;
+      margin: 8px auto;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 235, 200, 0.18);
+      background: linear-gradient(180deg, rgba(24, 15, 10, 0.72), rgba(44, 26, 14, 0.85));
+      display: block;
+    }
+
+    .splash-info {
+      font-size: 12px;
+      line-height: 1.4;
+      color: rgba(255, 242, 220, 0.86);
+      margin: 6px 0 8px;
+    }
+
+    .splash-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin: 8px 0;
+    }
+
+    .splash-stat {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 5px 4px;
+      font-size: 11px;
+      color: #fde68a;
+      font-weight: 700;
+    }
+
+    .splash-stat small {
+      display: block;
+      font-size: 9.5px;
+      color: #cbd5e1;
+      font-weight: 500;
+    }
+
+    .splash-bar-wrap {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 235, 200, 0.18);
+      overflow: hidden;
+      margin: 8px 0 5px;
+    }
+
+    .splash-bar-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f59e0b, #fde047, #38bdf8);
+      transition: width 0.12s linear;
+    }
+
+    .splash-credit {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.10);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      font-size: 11.5px;
+      color: #fef3c7;
+      line-height: 1.35;
+    }
+
     #rotate-overlay {
       position: fixed;
       inset: 0;
@@ -953,6 +1062,115 @@
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+
+    #splash-overlay {
+      z-index: 50;
+      background: radial-gradient(circle at 50% 35%, rgba(62, 34, 16, 0.94), rgba(14, 9, 6, 0.98));
+      transition: opacity 0.45s ease;
+    }
+
+    #splash-overlay.splash-fade {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .splash-card {
+      max-width: 520px;
+      text-align: center;
+    }
+
+    .splash-logo-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 700px;
+      margin-bottom: 6px;
+    }
+
+    .splash-logo-3d {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      border: 2px solid rgba(253, 224, 71, 0.65);
+      box-shadow: 0 12px 30px rgba(245, 158, 11, 0.35), 0 0 24px rgba(56, 189, 248, 0.25);
+      animation: float3D 2.6s ease-in-out infinite;
+    }
+
+    @keyframes float3D {
+      0%, 100% { transform: rotateY(-14deg) rotateX(6deg) translateY(0px); }
+      50% { transform: rotateY(14deg) rotateX(-4deg) translateY(-5px); }
+    }
+
+    .splash-stage-3d {
+      width: 100%;
+      max-width: 440px;
+      height: 92px;
+      margin: 8px auto;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 235, 200, 0.18);
+      background: linear-gradient(180deg, rgba(24, 15, 10, 0.72), rgba(44, 26, 14, 0.85));
+      display: block;
+    }
+
+    .splash-info {
+      font-size: 12px;
+      line-height: 1.4;
+      color: rgba(255, 242, 220, 0.86);
+      margin: 6px 0 8px;
+    }
+
+    .splash-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin: 8px 0;
+    }
+
+    .splash-stat {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 5px 4px;
+      font-size: 11px;
+      color: #fde68a;
+      font-weight: 700;
+    }
+
+    .splash-stat small {
+      display: block;
+      font-size: 9.5px;
+      color: #cbd5e1;
+      font-weight: 500;
+    }
+
+    .splash-bar-wrap {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 235, 200, 0.18);
+      overflow: hidden;
+      margin: 8px 0 5px;
+    }
+
+    .splash-bar-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f59e0b, #fde047, #38bdf8);
+      transition: width 0.12s linear;
+    }
+
+    .splash-credit {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.10);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      font-size: 11.5px;
+      color: #fef3c7;
+      line-height: 1.35;
     }
 
     #rotate-overlay {
@@ -1339,6 +1557,39 @@
           <button class="btn-primary" id="btn-install-done" style="margin-top:0;">¡Entendido, a jugar!</button>
           <button class="btn-secondary" id="btn-install-later">Recordar después</button>
         </div>
+      </div>
+    </div>
+
+    <!-- PANTALLA 5: PANTALLA DE CARGA 3D AL ABRIR EL JUEGO -->
+    <div id="splash-overlay" class="overlay">
+      <div class="glass-card splash-card">
+        <div class="splash-logo-wrap">
+          <img class="splash-logo-3d" src="apple-touch-icon.png?v=3" alt="Quisqueyano Logo" />
+        </div>
+        <div class="card-header" style="margin-bottom:4px;">
+          <span class="badge-do">República Dominicana • 10 Zonas</span>
+          <h1>Quisqueyano: Aventura Dominicana</h1>
+        </div>
+        <p class="splash-info">
+          Juego de plataformas 2D por las 10 regiones de RD. Salta pendientes y obstáculos, recoge gemas de Larimar, cartas culturales y Pases VIP para desbloquear skins épicas.
+        </p>
+
+        <canvas id="splash3dCanvas" class="splash-stage-3d" width="440" height="92"></canvas>
+
+        <div class="splash-stats" id="splash-stats">
+          <div class="splash-stat"><span id="sp-coins">0</span><small>🪙 Monedas</small></div>
+          <div class="splash-stat"><span id="sp-vip">0</span><small>🎫 Pases VIP</small></div>
+          <div class="splash-stat"><span id="sp-cards">0</span><small>🃏 Cartas</small></div>
+          <div class="splash-stat"><span id="sp-zones">1/10</span><small>🗺️ Zonas</small></div>
+        </div>
+
+        <div class="splash-bar-wrap"><div class="splash-bar-fill" id="splash-bar-fill"></div></div>
+        <div id="splash-status" style="font-size:11.5px; color:#cbd5e1; font-weight:600;">Cargando aventura... 0%</div>
+
+        <div class="splash-credit">
+          <strong>Creado por Robin WP</strong> — Con el objetivo de que todos tengan un juego divertido, fluido y con temática dominicana. 🇩🇴
+        </div>
+        <button type="button" id="btn-splash-skip" class="btn-secondary" style="margin-top:8px; padding:7px 12px; font-size:12px;">Entrar ahora ▸</button>
       </div>
     </div>
   </div>
@@ -6185,12 +6436,136 @@
         }
       }
 
+      function runSplashLoader() {
+        const splash = document.getElementById('splash-overlay');
+        const fill = document.getElementById('splash-bar-fill');
+        const statusEl = document.getElementById('splash-status');
+        const skipBtn = document.getElementById('btn-splash-skip');
+        const c3d = document.getElementById('splash3dCanvas');
+        if (!splash || !c3d) return;
+
+        // Mostrar histórico real del jugador desde localStorage
+        const spCoins = document.getElementById('sp-coins');
+        const spVip = document.getElementById('sp-vip');
+        const spCards = document.getElementById('sp-cards');
+        const spZones = document.getElementById('sp-zones');
+        if (spCoins) spCoins.textContent = String(walletCoins);
+        if (spVip) spVip.textContent = String(vipPasses);
+        if (spCards) spCards.textContent = `${unlockedCards.length}/${DOMINICAN_CARDS.length}`;
+        if (spZones) spZones.textContent = `${campaign.unlockedZones}/10`;
+
+        const g3 = c3d.getContext('2d');
+        const W = c3d.width, H = c3d.height;
+        const startT = performance.now();
+        const duration = 2600;
+        let closed = false;
+
+        function closeSplash() {
+          if (closed) return;
+          closed = true;
+          splash.classList.add('splash-fade');
+          setTimeout(() => {
+            splash.classList.add('hidden');
+            fitOverlayCards();
+          }, 420);
+        }
+
+        if (skipBtn) skipBtn.addEventListener('click', closeSplash);
+
+        function draw3DStage(now) {
+          if (closed) return;
+          const elapsed = now - startT;
+          const pct = Math.min(100, Math.round((elapsed / duration) * 100));
+          if (fill) fill.style.width = `${pct}%`;
+          if (statusEl) {
+            const msg =
+              pct < 30 ? 'Cargando texturas PBR 2D...' :
+              pct < 60 ? 'Generando geometría procedural...' :
+              pct < 90 ? 'Cargando histórico del jugador...' :
+              '¡Todo listo!';
+            statusEl.textContent = `${msg} ${pct}%`;
+          }
+
+          const t = elapsed / 1000;
+          g3.clearRect(0, 0, W, H);
+
+          // Cielo golden hour
+          const sky = g3.createLinearGradient(0, 0, 0, H * 0.6);
+          sky.addColorStop(0, '#3b2416');
+          sky.addColorStop(1, '#b45309');
+          g3.fillStyle = sky;
+          g3.fillRect(0, 0, W, H * 0.6);
+
+          // Piso 3D en perspectiva hacia el punto de fuga
+          const horizonY = H * 0.54;
+          const vpX = W / 2;
+          g3.fillStyle = '#4a3525';
+          g3.fillRect(0, horizonY, W, H - horizonY);
+
+          g3.strokeStyle = 'rgba(253, 224, 71, 0.25)';
+          g3.lineWidth = 1.2;
+          for (let i = -6; i <= 6; i++) {
+            g3.beginPath();
+            g3.moveTo(vpX + i * 14, horizonY);
+            g3.lineTo(vpX + i * 62, H);
+            g3.stroke();
+          }
+          const scroll = (t * 2.4) % 1;
+          for (let r = 0; r < 6; r++) {
+            const depth = (r + scroll) / 6;
+            const y = horizonY + Math.pow(depth, 1.7) * (H - horizonY);
+            g3.beginPath();
+            g3.moveTo(0, y);
+            g3.lineTo(W, y);
+            g3.stroke();
+          }
+
+          // Gema Larimar 3D giratoria a la izquierda
+          const gemSpin = Math.cos(t * 2.6);
+          g3.save();
+          g3.translate(W * 0.20, H * 0.44 + Math.sin(t * 3) * 4);
+          g3.scale(Math.max(0.25, Math.abs(gemSpin)), 1);
+          g3.fillStyle = '#38bdf8';
+          g3.strokeStyle = '#e0f2fe';
+          g3.lineWidth = 2;
+          g3.beginPath();
+          g3.moveTo(0, -14); g3.lineTo(12, -3); g3.lineTo(8, 13); g3.lineTo(-8, 13); g3.lineTo(-12, -3);
+          g3.closePath();
+          g3.fill(); g3.stroke();
+          g3.restore();
+
+          // Moneda 3D extruida giratoria a la derecha
+          const coinSpin = Math.cos(t * 3.4);
+          g3.save();
+          g3.translate(W * 0.80, H * 0.44 + Math.cos(t * 3) * 4);
+          g3.scale(Math.max(0.22, Math.abs(coinSpin)), 1);
+          g3.fillStyle = '#fbbf24';
+          g3.strokeStyle = '#fef3c7';
+          g3.lineWidth = 2;
+          g3.beginPath(); g3.arc(0, 0, 12, 0, Math.PI * 2); g3.fill(); g3.stroke();
+          g3.fillStyle = '#d97706';
+          g3.beginPath(); g3.arc(0, 0, 6, 0, Math.PI * 2); g3.fill();
+          g3.restore();
+
+          // Personaje del jugador corriendo en 3D en el centro
+          drawModularCharacter(g3, W / 2 - 18, H * 0.86 - 52, 36, 52, 1, t * 1.4, true, false, charConfig);
+
+          if (elapsed >= duration) {
+            closeSplash();
+            return;
+          }
+          requestAnimationFrame(draw3DStage);
+        }
+        requestAnimationFrame(draw3DStage);
+      }
+
       window.onload = function () {
         generateRealisticAssets();
         buildLevel();
         initCreatorUI();
         initInstallGuide();
         resize();
+        runSplashLoader();
         setTimeout(fitOverlayCards, 150);
         requestAnimationFrame(loop);
       };
