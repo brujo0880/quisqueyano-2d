@@ -213,9 +213,10 @@
 
     .touch-btn.active,
     .touch-btn:active {
-      background: rgba(255, 255, 255, 0.28);
-      transform: scale(0.92);
-      border-color: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.32);
+      transform: scale(0.88);
+      border-color: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 0 16px rgba(255, 255, 255, 0.45), 0 4px 16px rgba(0, 0, 0, 0.3);
     }
 
     .touch-btn svg {
@@ -881,27 +882,69 @@
       }
     }
 
-    @media (max-height: 500px) and (orientation: landscape) {
+    @media (max-height: 520px) and (orientation: landscape) {
+      .overlay {
+        padding: 6px 10px;
+      }
       .glass-card {
-        padding: 12px 16px;
-        max-height: 94dvh;
+        padding: 10px 14px;
+        max-height: 96dvh;
+        border-radius: 16px;
       }
       .card-header {
-        margin-bottom: 8px;
+        margin-bottom: 6px;
+      }
+      .badge-do {
+        font-size: 9.5px;
+        padding: 2px 8px;
+        margin-bottom: 3px;
       }
       .card-header h1 {
-        font-size: 18px;
+        font-size: 16px;
+      }
+      .card-header p {
+        font-size: 11px;
+      }
+      .creator-grid {
+        grid-template-columns: 120px 1fr;
+        gap: 10px;
+      }
+      .preview-box {
+        padding: 6px;
+      }
+      #previewCanvas {
+        width: 96px;
+        height: 108px;
+      }
+      .btn-primary {
+        margin-top: 8px;
+        padding: 9px 14px;
+        font-size: 13px;
+      }
+      .touch-controls {
+        bottom: max(10px, env(safe-area-inset-bottom));
       }
       .touch-btn {
-        width: 52px;
-        height: 52px;
+        width: 50px;
+        height: 50px;
+      }
+      .touch-btn svg {
+        width: 22px;
+        height: 22px;
+      }
+      .hud-top {
+        top: max(6px, env(safe-area-inset-top));
       }
       .glass-pill {
-        padding: 5px 10px;
+        padding: 4px 9px;
         gap: 6px;
       }
       .hud-level, .stat-item {
-        font-size: 11.5px;
+        font-size: 11px;
+      }
+      .btn-pause {
+        width: 30px;
+        height: 30px;
       }
     }
 
@@ -1281,7 +1324,15 @@
         osc.connect(gain);
         gain.connect(audioCtx.destination);
 
-        if (type === 'jump') {
+        if (type === 'tap') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(680, now);
+          osc.frequency.exponentialRampToValueAtTime(240, now + 0.028);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+          osc.start(now);
+          osc.stop(now + 0.032);
+        } else if (type === 'jump') {
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(230, now);
           osc.frequency.exponentialRampToValueAtTime(510, now + 0.13);
@@ -4836,16 +4887,30 @@
         if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') keys.jump = false;
       });
 
-      function bindControl(btnId, onDown, onUp) {
+      function triggerHaptic(ms = 14) {
+        if (navigator.vibrate) {
+          try { navigator.vibrate(ms); } catch (_) {}
+        }
+      }
+
+      function bindControl(btnId, onDown, onUp, hapticMs = 12) {
         const el = document.getElementById(btnId);
+        let touchActive = false;
         const start = e => {
+          if (e.type === 'touchstart') touchActive = true;
+          else if (touchActive) return;
           e.preventDefault();
           initAudio();
+          playSound('tap');
+          triggerHaptic(hapticMs);
           el.classList.add('active');
           onDown();
         };
         const end = e => {
           e.preventDefault();
+          if (e.type === 'touchend' || e.type === 'touchcancel') {
+            setTimeout(() => { touchActive = false; }, 120);
+          }
           el.classList.remove('active');
           onUp();
         };
@@ -4861,17 +4926,19 @@
         });
       }
 
-      bindControl('btn-left', () => { keys.left = true; }, () => { keys.left = false; });
-      bindControl('btn-right', () => { keys.right = true; }, () => { keys.right = false; });
-      bindControl('btn-jump', () => { keys.jump = true; jumpPressedBuffer = 0.14; }, () => { keys.jump = false; });
-      bindControl('btn-power', () => { activateSkinPower(); }, () => {});
+      bindControl('btn-left', () => { keys.left = true; }, () => { keys.left = false; }, 12);
+      bindControl('btn-right', () => { keys.right = true; }, () => { keys.right = false; }, 12);
+      bindControl('btn-jump', () => { keys.jump = true; jumpPressedBuffer = 0.14; }, () => { keys.jump = false; }, 18);
+      bindControl('btn-power', () => { activateSkinPower(); }, () => {}, 22);
 
       function resize() {
         const rawW = window.innerWidth;
         const rawH = window.innerHeight;
         canvas.width = rawW;
         canvas.height = rawH;
-        worldScale = rawH < 560 ? rawH / 560 : 1;
+        const scaleH = rawH < 560 ? rawH / 560 : 1;
+        const scaleW = rawW < 820 ? rawW / 820 : 1;
+        worldScale = Math.min(scaleH, scaleW);
         viewW = Math.round(rawW / worldScale);
         viewH = Math.round(rawH / worldScale);
         const oldGround = groundY;
