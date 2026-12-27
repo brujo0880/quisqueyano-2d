@@ -1206,7 +1206,7 @@
 
         <div class="shop-panel" id="shop-panel">
           <div class="wallet-bar">
-            <span>🪙 Tus Monedas Acumuladas: <strong id="wallet-coins">0</strong></span>
+            <span>🪙 Monedas: <strong id="wallet-coins">0</strong> &nbsp;|&nbsp; 🎫 Pases VIP: <strong id="wallet-vip">0</strong></span>
             <span id="active-skin-label">Skin activa: Personalizado</span>
           </div>
           <div class="shop-grid" id="shop-grid"></div>
@@ -1643,13 +1643,19 @@
         { id: 'black_panther', name: '🐾 Black Panther', desc: '⚡ Pulso cinético + agilidad Wakanda.', price: 650 },
         { id: 'wolverine', name: '🐺 Wolverine', desc: '⚡ Corte de garras +1 ❤️ y +40 🪙.', price: 680 },
         { id: 'hulk', name: '💚 Hulk', desc: '⚡ Onda Gamma aplastante +75 🪙/gallina.', price: 700 },
-        { id: 'doctor_strange', name: '🔮 Doctor Strange', desc: '⚡ Orbe Místico +45s de tiempo.', price: 720 },
-        { id: 'scarlet_witch', name: '✨ Bruja Escarlata', desc: '⚡ Rayo del Caos +50% más monedas.', price: 720 },
-        { id: 'deadpool', name: '⚔️ Deadpool', desc: '⚡ Lanza katana giratoria +20% velocidad.', price: 750 },
-        { id: 'doctor_doom', name: '🟢 Doctor Doom', desc: '⚡ Esfera de energía verde +1 ❤️.', price: 800 }
+        { id: 'doctor_strange', name: '🔮 Doctor Strange (VIP)', desc: '⚡ Orbe Místico +45s de tiempo. Solo con Pases VIP.', price: 0, vipCost: 5 },
+        { id: 'scarlet_witch', name: '✨ Bruja Escarlata (VIP)', desc: '⚡ Rayo del Caos +50% monedas. Solo con Pases VIP.', price: 0, vipCost: 6 },
+        { id: 'deadpool', name: '⚔️ Deadpool (VIP)', desc: '⚡ Katana giratoria +20% velocidad. Solo con Pases VIP.', price: 0, vipCost: 8 },
+        { id: 'doctor_doom', name: '🟢 Doctor Doom (VIP)', desc: '⚡ Esfera verde +1 ❤️. Solo con Pases VIP.', price: 0, vipCost: 10 }
       ];
 
+      const VIP_PASSES_KEY = 'quisqueya_vip_passes_v1';
+      let vipPasses = Number(localStorage.getItem(VIP_PASSES_KEY) || 0) || 0;
       let walletCoins = Number(localStorage.getItem(WALLET_KEY) || 0) || 0;
+      function addVipPasses(amount) {
+        vipPasses += amount;
+        try { localStorage.setItem(VIP_PASSES_KEY, String(vipPasses)); } catch {}
+      }
       let unlockedSkins = (() => {
         try {
           const arr = JSON.parse(localStorage.getItem(SKINS_KEY) || '["custom"]');
@@ -2389,18 +2395,36 @@
         const cpSpot = findSafeSpot(Math.round(worldWidth * 0.48));
         checkpoint = { x: cpSpot.x, y: cpSpot.y + 44, reached: false };
 
-        // 3 Cajas sorpresa flotantes estilo Mario para golpear desde abajo
-        [0.28, 0.56, 0.76].forEach(ratio => {
-          const sp = findSafeSpot(Math.round(worldWidth * ratio));
-          boxes.push({
-            x: sp.x - 24,
-            y: sp.y - 78,
-            w: 48,
-            h: 48,
-            surprise: true,
-            hit: false,
-            bounceY: 0
-          });
+        // 3 Cajas sorpresa VIP flotantes en zonas planas despejadas (se rompen al golpearlas)
+        function findOpenSurpriseSpot(targetX) {
+          const flatPlats = platforms.filter(p => p.type === 'stone' && p.w >= 210 && Math.abs(p.y - groundY) < 4);
+          const ordered = [...flatPlats].sort((a, b) => Math.abs((a.x + a.w / 2) - targetX) - Math.abs((b.x + b.w / 2) - targetX));
+          for (const p of ordered) {
+            for (let sx = p.x + 80; sx <= p.x + p.w - 80; sx += 44) {
+              const hasStep = platforms.some(st => st !== p && st.type === 'stone' && sx + 40 > st.x && sx - 40 < st.x + st.w);
+              const hasBox = boxes.some(bx => Math.abs((bx.x + bx.w / 2) - sx) < 76);
+              const hasBarrel = barrels.some(br => Math.abs((br.x + 22) - sx) < 60);
+              if (!hasStep && !hasBox && !hasBarrel) {
+                return { x: Math.round(sx - 24), y: Math.round(p.y - 122) };
+              }
+            }
+          }
+          return null;
+        }
+        [0.26, 0.56, 0.78].forEach(ratio => {
+          const sp = findOpenSurpriseSpot(Math.round(worldWidth * ratio));
+          if (sp) {
+            boxes.push({
+              x: sp.x,
+              y: sp.y,
+              w: 48,
+              h: 48,
+              surprise: true,
+              hit: false,
+              broken: false,
+              bounceY: 0
+            });
+          }
         });
 
         ambientMotes = [];
@@ -4417,27 +4441,44 @@
                 if (dx) player.x += dx;
               }
             } else if (player.vy > 0) {
-              player.y = s.y - player.h;
-              if (!wasOnGround && player.vy > 6.5) {
-                player.scaleX = 1.24;
-                player.scaleY = 0.76;
-                playSound('land');
-                spawnParticles(player.x + player.w / 2, player.y + player.h, '#d6bda0', 6, 2.2);
-              }
-              player.vy = 0;
-              player.onGround = true;
-            } else if (player.vy < 0) {
-              player.y = s.y + s.h;
-              player.vy = 0;
-              if (s.surprise && !s.hit) {
-                s.hit = true;
-                s.bounceY = -10;
+              if (s.surprise && !s.broken) {
+                s.broken = true;
+                boxes = boxes.filter(b => !b.broken);
+                player.vy = -5.5;
                 score += 50;
                 addWalletCoins(50);
-                playSound('coin');
-                spawnParticles(s.x + s.w / 2, s.y, '#fbbf24', 14, 3.6);
+                addVipPasses(1);
+                playSound('win');
+                spawnParticles(s.x + s.w / 2, s.y + s.h / 2, '#d97706', 12, 4);
+                spawnParticles(s.x + s.w / 2, s.y + s.h / 2, '#fde047', 10, 3.5);
                 updateHUD();
-                showToast('🎁 ¡Caja sorpresa! +50 🪙');
+                showToast(`🎫 ¡Caja VIP rota! +1 Pase VIP (Total: ${vipPasses}) +50 🪙`);
+              } else {
+                player.y = s.y - player.h;
+                if (!wasOnGround && player.vy > 6.5) {
+                  player.scaleX = 1.24;
+                  player.scaleY = 0.76;
+                  playSound('land');
+                  spawnParticles(player.x + player.w / 2, player.y + player.h, '#d6bda0', 6, 2.2);
+                }
+                player.vy = 0;
+                player.onGround = true;
+              }
+            } else if (player.vy < 0) {
+              if (s.surprise && !s.broken) {
+                s.broken = true;
+                boxes = boxes.filter(b => !b.broken);
+                score += 50;
+                addWalletCoins(50);
+                addVipPasses(1);
+                playSound('win');
+                spawnParticles(s.x + s.w / 2, s.y + s.h / 2, '#d97706', 12, 4);
+                spawnParticles(s.x + s.w / 2, s.y + s.h / 2, '#fde047', 10, 3.5);
+                updateHUD();
+                showToast(`🎫 ¡Caja VIP rota! +1 Pase VIP (Total: ${vipPasses}) +50 🪙`);
+              } else {
+                player.y = s.y + s.h;
+                player.vy = 0;
               }
             }
           }
@@ -5151,6 +5192,8 @@
 
       function renderShop() {
         document.getElementById('wallet-coins').textContent = String(walletCoins);
+        const vipEl = document.getElementById('wallet-vip');
+        if (vipEl) vipEl.textContent = String(vipPasses);
         const cur = UNIQUE_SKINS.find(s => s.id === selectedSkin) || UNIQUE_SKINS[0];
         document.getElementById('active-skin-label').textContent = `Skin activa: ${cur.name}`;
 
@@ -5159,6 +5202,7 @@
         UNIQUE_SKINS.forEach(skin => {
           const isUnlocked = unlockedSkins.includes(skin.id);
           const isEquipped = selectedSkin === skin.id;
+          const isVip = !!skin.vipCost;
           const card = document.createElement('button');
           card.type = 'button';
           card.className = `skin-card ${isUnlocked ? 'unlocked' : ''} ${isEquipped ? 'equipped' : ''}`;
@@ -5166,7 +5210,9 @@
             ? '✓ Equipada'
             : isUnlocked
               ? 'Desbloqueada'
-              : `🪙 ${skin.price}`;
+              : isVip
+                ? `🎫 ${skin.vipCost} Pases VIP`
+                : `🪙 ${skin.price}`;
           card.innerHTML = `
             <canvas class="skin-thumb" width="72" height="82"></canvas>
             <span class="skin-title">${skin.name}</span>
@@ -5194,6 +5240,23 @@
               try { localStorage.setItem(SELECTED_SKIN_KEY, selectedSkin); } catch {}
               playSound('coin');
               renderShop();
+            } else if (skin.vipCost) {
+              if (vipPasses >= skin.vipCost) {
+                vipPasses -= skin.vipCost;
+                unlockedSkins.push(skin.id);
+                selectedSkin = skin.id;
+                try {
+                  localStorage.setItem(VIP_PASSES_KEY, String(vipPasses));
+                  localStorage.setItem(SKINS_KEY, JSON.stringify(unlockedSkins));
+                  localStorage.setItem(SELECTED_SKIN_KEY, selectedSkin);
+                } catch {}
+                playSound('win');
+                showToast(`🎫 ¡Skin VIP desbloqueada: ${skin.name}!`);
+                renderShop();
+              } else {
+                playSound('hurt');
+                showToast(`🎫 Necesitas ${skin.vipCost} Pases VIP (tienes ${vipPasses})`);
+              }
             } else if (walletCoins >= skin.price) {
               walletCoins -= skin.price;
               unlockedSkins.push(skin.id);
