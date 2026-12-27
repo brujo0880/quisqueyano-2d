@@ -1666,17 +1666,29 @@
         try { localStorage.setItem(WALLET_KEY, String(walletCoins)); } catch {}
       }
 
-      const charConfig = {
-        gender: 'male',
-        skin: '#d99b66',
-        hairType: 'short',
-        hairColor: '#3b2314',
-        hatType: 'cap_back',
-        hatColor: '#374151',
-        shirt: '#f8fafc',
-        patch: 'DO',
-        pants: '#2563eb'
-      };
+      const CHAR_KEY = 'quisqueya_char_v1';
+      const charConfig = (() => {
+        const defaults = {
+          gender: 'male',
+          skin: '#d99b66',
+          hairType: 'short',
+          hairColor: '#3b2314',
+          hatType: 'cap_back',
+          hatColor: '#374151',
+          shirt: '#f8fafc',
+          patch: 'DO',
+          pants: '#2563eb'
+        };
+        try {
+          const saved = JSON.parse(localStorage.getItem(CHAR_KEY) || '{}');
+          return { ...defaults, ...(saved && typeof saved === 'object' ? saved : {}) };
+        } catch {
+          return defaults;
+        }
+      })();
+      function saveCharConfig() {
+        try { localStorage.setItem(CHAR_KEY, JSON.stringify(charConfig)); } catch {}
+      }
 
       const GENDER_OPTIONS = [
         { id: 'male', label: '👦 Chico' },
@@ -4534,34 +4546,35 @@
 
       // ================= INTERFAZ DEL CREADOR Y MAPA DE RD =================
       function initCreatorUI() {
+        const onCharChange = () => { selectedSkin = 'custom'; saveCharConfig(); };
         renderPills('opt-gender', GENDER_OPTIONS, () => charConfig.gender, v => {
           charConfig.gender = v;
           if (v === 'female' && charConfig.hairType === 'short') charConfig.hairType = 'long';
-          selectedSkin = 'custom';
+          onCharChange();
           renderPills('opt-hair', HAIR_TYPES, () => charConfig.hairType, hv => {
             charConfig.hairType = hv;
             if (hv !== 'none') {
               charConfig.hatType = 'none';
-              renderPills('opt-hat', HAT_TYPES, () => charConfig.hatType, tv => { charConfig.hatType = tv; selectedSkin = 'custom'; });
+              renderPills('opt-hat', HAT_TYPES, () => charConfig.hatType, tv => { charConfig.hatType = tv; onCharChange(); });
             }
-            selectedSkin = 'custom';
+            onCharChange();
           });
         });
-        renderSwatches('opt-skin', SKIN_OPTIONS, () => charConfig.skin, v => { charConfig.skin = v; selectedSkin = 'custom'; });
+        renderSwatches('opt-skin', SKIN_OPTIONS, () => charConfig.skin, v => { charConfig.skin = v; onCharChange(); });
         renderPills('opt-hair', HAIR_TYPES, () => charConfig.hairType, v => {
           charConfig.hairType = v;
           if (v !== 'none') {
             charConfig.hatType = 'none';
-            renderPills('opt-hat', HAT_TYPES, () => charConfig.hatType, tv => { charConfig.hatType = tv; selectedSkin = 'custom'; });
+            renderPills('opt-hat', HAT_TYPES, () => charConfig.hatType, tv => { charConfig.hatType = tv; onCharChange(); });
           }
-          selectedSkin = 'custom';
+          onCharChange();
         });
-        renderSwatches('opt-hair-color', HAIR_COLORS, () => charConfig.hairColor, v => { charConfig.hairColor = v; selectedSkin = 'custom'; });
-        renderPills('opt-hat', HAT_TYPES, () => charConfig.hatType, v => { charConfig.hatType = v; selectedSkin = 'custom'; });
-        renderSwatches('opt-hat-color', HAT_COLORS, () => charConfig.hatColor, v => { charConfig.hatColor = v; selectedSkin = 'custom'; });
-        renderSwatches('opt-shirt', SHIRT_COLORS, () => charConfig.shirt, v => { charConfig.shirt = v; selectedSkin = 'custom'; });
-        renderPills('opt-patch', PATCH_OPTIONS, () => charConfig.patch, v => { charConfig.patch = v; selectedSkin = 'custom'; });
-        renderSwatches('opt-pants', PANTS_COLORS, () => charConfig.pants, v => { charConfig.pants = v; selectedSkin = 'custom'; });
+        renderSwatches('opt-hair-color', HAIR_COLORS, () => charConfig.hairColor, v => { charConfig.hairColor = v; onCharChange(); });
+        renderPills('opt-hat', HAT_TYPES, () => charConfig.hatType, v => { charConfig.hatType = v; onCharChange(); });
+        renderSwatches('opt-hat-color', HAT_COLORS, () => charConfig.hatColor, v => { charConfig.hatColor = v; onCharChange(); });
+        renderSwatches('opt-shirt', SHIRT_COLORS, () => charConfig.shirt, v => { charConfig.shirt = v; onCharChange(); });
+        renderPills('opt-patch', PATCH_OPTIONS, () => charConfig.patch, v => { charConfig.patch = v; onCharChange(); });
+        renderSwatches('opt-pants', PANTS_COLORS, () => charConfig.pants, v => { charConfig.pants = v; onCharChange(); });
         renderPills('opt-difficulty', DIFFICULTIES, () => currentDiff.id, v => {
           currentDiff = DIFFICULTIES.find(d => d.id === v) || DIFFICULTIES[1];
         });
