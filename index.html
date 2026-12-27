@@ -207,9 +207,7 @@
       width: 62px;
       height: 62px;
       border-radius: 50%;
-      background: rgba(255, 255, 255, 0.10);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
+      background: rgba(255, 255, 255, 0.14);
       border: 1.5px solid rgba(255, 255, 255, 0.45);
       color: rgba(255, 255, 255, 0.92);
       display: flex;
@@ -3551,9 +3549,8 @@
         ctx.restore();
 
         ctx.save();
-        ctx.globalCompositeOperation = 'screen';
         const rayGrad = ctx.createLinearGradient(viewW * 0.72, 0, viewW * 0.18, viewH);
-        rayGrad.addColorStop(0, 'rgba(255, 228, 158, 0.16)');
+        rayGrad.addColorStop(0, 'rgba(255, 232, 168, 0.11)');
         rayGrad.addColorStop(1, 'rgba(255, 196, 110, 0)');
         ctx.fillStyle = rayGrad;
         ctx.beginPath();
@@ -4354,14 +4351,15 @@
           hudPowerups.style.display = 'none';
         }
 
+        const step60 = Math.min(2.2, dt * 60);
         const hasSpeed = player.mofongoTimer > 0;
         const skinSpeedMult =
           selectedSkin === 'deadpool' ? 1.20 :
           selectedSkin === 'spider_man' ? 1.18 :
           selectedSkin === 'black_panther' ? 1.15 : 1;
-        const accel = (hasSpeed ? 1.18 : 0.74) * skinSpeedMult;
+        const accel = (hasSpeed ? 1.18 : 0.74) * skinSpeedMult * step60;
         const maxSpeed = (hasSpeed ? 8.4 : 5.5) * skinSpeedMult;
-        const friction = player.onGround ? 0.78 : 0.90;
+        const friction = Math.pow(player.onGround ? 0.78 : 0.90, step60);
 
         if (keys.left) {
           player.vx -= accel;
@@ -4421,10 +4419,10 @@
         }
 
         if (!keys.jump && player.vy < -4.5) {
-          player.vy *= 0.88;
+          player.vy *= Math.pow(0.88, step60);
         }
 
-        player.vy += 0.56;
+        player.vy += 0.56 * step60;
         if (player.vy > 14) player.vy = 14;
 
         // Actualizar plataformas móviles en el tramo difícil
@@ -4440,7 +4438,7 @@
         const fullSolids = [...platforms.filter(p => p.type === 'stone'), ...boxes];
         const allPlatforms = [...platforms, ...boxes];
 
-        player.x += player.vx;
+        player.x += player.vx * step60;
         if (player.x < 0) player.x = 0;
         if (player.x + player.w > worldWidth) player.x = worldWidth - player.w;
 
@@ -4456,7 +4454,7 @@
         const wasOnGround = player.onGround;
         const prevBottom = player.y + player.h;
         player.onGround = false;
-        player.y += player.vy;
+        player.y += player.vy * step60;
 
         for (const s of allPlatforms) {
           const isOneWay = s.type === 'bridge' || s.type === 'balcony';
