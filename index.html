@@ -861,6 +861,41 @@
       color: #cbd5e1;
     }
 
+    .install-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin: 10px 0 12px;
+      text-align: left;
+    }
+
+    .install-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: #f8fafc;
+    }
+
+    .install-num {
+      flex-shrink: 0;
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
     #rotate-overlay {
       position: fixed;
       inset: 0;
@@ -887,7 +922,42 @@
     }
 
     @media (pointer: coarse) and (orientation: portrait) {
-      #rotate-overlay {
+      .install-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin: 10px 0 12px;
+      text-align: left;
+    }
+
+    .install-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: #f8fafc;
+    }
+
+    .install-num {
+      flex-shrink: 0;
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #rotate-overlay {
         display: flex;
       }
     }
@@ -1208,6 +1278,7 @@
         </div>
 
         <button class="btn-primary" id="btn-start-game">¡Jugar en Zona Colonial!</button>
+        <button type="button" id="btn-install-guide" class="btn-secondary" style="display:none; margin-top:6px; padding:7px 12px; font-size:12px;">📲 Cómo poner en pantalla de inicio (Pantalla Completa)</button>
       </div>
     </div>
 
@@ -1240,6 +1311,23 @@
         <div class="btn-stack">
           <button class="btn-primary" id="btn-play-again" style="margin-top:0;">Jugar de Nuevo</button>
           <button class="btn-secondary" id="btn-edit-char-end">Cambiar Personaje</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANTALLA 4: GUÍA DE INSTALACIÓN EN PANTALLA DE INICIO (PRIMERA VEZ EN MÓVIL) -->
+    <div id="install-guide-overlay" class="overlay hidden" style="z-index: 30;">
+      <div class="glass-card compact-card" style="max-width: 440px;">
+        <div class="card-header" style="margin-bottom: 8px;">
+          <img src="apple-touch-icon.png?v=3" alt="Quisqueyano" style="width:52px; height:52px; border-radius:12px; margin-bottom:6px; box-shadow:0 4px 14px rgba(0,0,0,0.45);" />
+          <div class="badge-do" id="install-badge">Guía Rápida • Pantalla Completa</div>
+          <h1>Instala Quisqueyano en tu teléfono</h1>
+          <p id="install-subtitle">Juega sin barras del navegador y con el icono directo en tu inicio</p>
+        </div>
+        <div class="install-steps" id="install-steps"></div>
+        <div class="btn-stack">
+          <button class="btn-primary" id="btn-install-done" style="margin-top:0;">¡Entendido, a jugar!</button>
+          <button class="btn-secondary" id="btn-install-later">Recordar después</button>
         </div>
       </div>
     </div>
@@ -5086,10 +5174,70 @@
         requestAnimationFrame(loop);
       }
 
+      function initInstallGuide() {
+        const overlay = document.getElementById('install-guide-overlay');
+        const stepsEl = document.getElementById('install-steps');
+        const openBtn = document.getElementById('btn-install-guide');
+        const doneBtn = document.getElementById('btn-install-done');
+        const laterBtn = document.getElementById('btn-install-later');
+        if (!overlay || !stepsEl) return;
+
+        const isMobile = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window);
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: fullscreen)').matches ||
+          window.navigator.standalone === true;
+
+        if (!isMobile || isStandalone) return;
+
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        const steps = isIOS
+          ? [
+              'Abre el menú <strong>Compartir</strong> en Safari (el cuadrado con la flecha hacia arriba <strong>⬆️</strong>).',
+              'Desliza hacia abajo y toca <strong>"Añadir a pantalla de inicio"</strong>.',
+              'Pulsa <strong>Añadir</strong> y abre <strong>Quisqueyano</strong> desde ese icono para jugar en <strong>pantalla completa</strong>.'
+            ]
+          : [
+              'Toca el menú de tu navegador (los <strong>3 puntos ⋮</strong> arriba a la derecha).',
+              'Elige <strong>"Añadir a pantalla de inicio"</strong> o <strong>"Instalar aplicación"</strong>.',
+              'Abre <strong>Quisqueyano</strong> desde tu escritorio para jugar en <strong>pantalla completa sin barras</strong>.'
+            ];
+
+        stepsEl.innerHTML = steps.map((txt, idx) =>
+          `<div class="install-step"><span class="install-num">${idx + 1}</span><span>${txt}</span></div>`
+        ).join('');
+
+        if (openBtn) {
+          openBtn.style.display = 'block';
+          openBtn.addEventListener('click', () => {
+            overlay.classList.remove('hidden');
+            requestAnimationFrame(fitOverlayCards);
+          });
+        }
+
+        doneBtn.addEventListener('click', () => {
+          try { localStorage.setItem('quisqueyano_install_guide_seen', '1'); } catch (_) {}
+          overlay.classList.add('hidden');
+          requestAnimationFrame(fitOverlayCards);
+        });
+
+        laterBtn.addEventListener('click', () => {
+          overlay.classList.add('hidden');
+          requestAnimationFrame(fitOverlayCards);
+        });
+
+        let seen = false;
+        try { seen = localStorage.getItem('quisqueyano_install_guide_seen') === '1'; } catch (_) {}
+        if (!seen) {
+          overlay.classList.remove('hidden');
+          requestAnimationFrame(fitOverlayCards);
+        }
+      }
+
       window.onload = function () {
         generateRealisticAssets();
         buildLevel();
         initCreatorUI();
+        initInstallGuide();
         resize();
         setTimeout(fitOverlayCards, 150);
         requestAnimationFrame(loop);
