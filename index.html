@@ -2230,6 +2230,7 @@
         facing: 1,
         onGround: false,
         coyoteTimer: 0,
+        jumpsLeft: 2,
         lives: 3,
         invulnTimer: 0,
         animTime: 0
@@ -2557,6 +2558,7 @@
         player.facing = 1;
         player.onGround = false;
         player.coyoteTimer = 0;
+        player.jumpsLeft = 2;
         const extraHeart = ['doctor_doom', 'captain_america', 'wolverine'].includes(selectedSkin) ? 1 : 0;
         player.lives = currentDiff.lives + extraHeart;
         player.invulnTimer = 0;
@@ -3991,18 +3993,30 @@
         }
         player.vx = Math.max(-maxSpeed, Math.min(maxSpeed, player.vx));
 
-        if (player.onGround) player.coyoteTimer = 0.11;
-        else player.coyoteTimer -= dt;
+        if (player.onGround) {
+          player.coyoteTimer = 0.11;
+          player.jumpsLeft = 2;
+        } else {
+          player.coyoteTimer -= dt;
+        }
 
         if (jumpPressedBuffer > 0) jumpPressedBuffer -= dt;
 
+        const baseJumpVy = selectedSkin === 'iron_man' ? -14.2 : selectedSkin === 'black_panther' ? -13.6 : -12.8;
         if (jumpPressedBuffer > 0 && player.coyoteTimer > 0) {
-          player.vy = selectedSkin === 'iron_man' ? -14.2 : selectedSkin === 'black_panther' ? -13.6 : -12.8;
+          player.vy = baseJumpVy;
           player.onGround = false;
           player.coyoteTimer = 0;
+          player.jumpsLeft = 1;
           jumpPressedBuffer = 0;
           playSound('jump');
           spawnParticles(player.x + player.w / 2, player.y + player.h, selectedSkin === 'iron_man' ? '#22d3ee' : '#e6ccb2', 8, 2.5);
+        } else if (jumpPressedBuffer > 0 && player.jumpsLeft > 0) {
+          player.vy = baseJumpVy * 0.92;
+          player.jumpsLeft = 0;
+          jumpPressedBuffer = 0;
+          playSound('jump');
+          spawnParticles(player.x + player.w / 2, player.y + player.h, '#fef08a', 10, 3.0);
         }
 
         if (!keys.jump && player.vy < -4.5) {
