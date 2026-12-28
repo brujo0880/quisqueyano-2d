@@ -3318,20 +3318,22 @@
           }
           return null;
         }
-        // 1 Caja sorpresa VIP flotante por partida en zona plana despejada (se rompe al golpearla)
-        const vipRatio = 0.36 + Math.random() * 0.34;
-        const vipSp = findOpenSurpriseSpot(Math.round(worldWidth * vipRatio));
-        if (vipSp) {
-          boxes.push({
-            x: vipSp.x,
-            y: vipSp.y,
-            w: 48,
-            h: 48,
-            surprise: true,
-            hit: false,
-            broken: false,
-            bounceY: 0
-          });
+        // 0 o 1 Caja sorpresa VIP aleatoria por partida (máximo 1 por nivel)
+        if (Math.random() < 0.55) {
+          const vipRatio = 0.36 + Math.random() * 0.34;
+          const vipSp = findOpenSurpriseSpot(Math.round(worldWidth * vipRatio));
+          if (vipSp) {
+            boxes.push({
+              x: vipSp.x,
+              y: vipSp.y,
+              w: 48,
+              h: 48,
+              surprise: true,
+              hit: false,
+              broken: false,
+              bounceY: 0
+            });
+          }
         }
 
         // Geometría procedural del terreno (dunas, colinas, acantilados) y flora orgánica por región
