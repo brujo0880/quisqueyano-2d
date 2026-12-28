@@ -76,11 +76,9 @@
       gap: 10px;
       padding: 7px 14px;
       border-radius: 999px;
-      background: rgba(18, 13, 10, 0.56);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(18, 13, 10, 0.82);
       border: 1px solid rgba(255, 240, 215, 0.22);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
       pointer-events: auto;
     }
 
@@ -146,9 +144,7 @@
       height: 36px;
       border-radius: 50%;
       border: 1px solid rgba(255, 240, 215, 0.24);
-      background: rgba(18, 13, 10, 0.58);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(18, 13, 10, 0.84);
       color: #fff;
       display: flex;
       align-items: center;
@@ -473,8 +469,7 @@
       transform: translateX(-50%) translateY(-10px);
       padding: 7px 14px;
       border-radius: 999px;
-      background: rgba(18, 13, 10, 0.78);
-      backdrop-filter: blur(8px);
+      background: rgba(18, 13, 10, 0.88);
       border: 1px solid rgba(255, 210, 120, 0.45);
       color: #fde68a;
       font-size: 12px;
@@ -2648,6 +2643,7 @@
         assets.glowGold = makeGlowSprite(255, 215, 95, 72);
         assets.glowCyan = makeGlowSprite(56, 189, 248, 72);
         assets.glowWarm = makeGlowSprite(255, 240, 195, 96);
+        assets.glowRed = makeGlowSprite(239, 68, 68, 64);
         const stoneC = document.createElement('canvas');
         stoneC.width = 128;
         stoneC.height = 128;
@@ -3368,13 +3364,11 @@
         }
       }
 
-      function getTerrainY(p, wx) {
-        if (!p || !p.profile) return p ? p.y : groundY;
+      function computeRawTerrainOffset(p, wx) {
         const u = Math.max(0, Math.min(1, (wx - p.x) / p.w));
         let fade = Math.sin(u * Math.PI);
         if (wx < 250) fade *= Math.max(0, (wx - 150) / 100);
         if (wx > worldWidth - 360) fade *= Math.max(0, (worldWidth - 260 - wx) / 100);
-        // Aplanar suavemente bajo cajas, barriles y escalones para evitar flotaciones
         for (const bx of boxes) {
           if (!bx.surprise) {
             const d = Math.abs((bx.x + bx.w / 2) - wx);
@@ -3393,7 +3387,15 @@
         }
         const pr = p.profile;
         const wave = Math.sin(wx * pr.freq1 + pr.phase) * 0.65 + Math.sin(wx * pr.freq2 + pr.phase * 1.7) * 0.35;
-        return p.y - Math.max(-8, wave * pr.amp * fade);
+        return -Math.max(-8, wave * pr.amp * fade);
+      }
+
+      function getTerrainY(p, wx) {
+        if (!p || !p.heightOffsets) return p ? p.y : groundY;
+        const fIdx = Math.max(0, Math.min(p.heightOffsets.length - 1.001, (wx - p.x) * 0.125));
+        const i0 = fIdx | 0;
+        const frac = fIdx - i0;
+        return p.y + p.heightOffsets[i0] * (1 - frac) + p.heightOffsets[i0 + 1] * frac;
       }
 
       function getWorldGroundY(wx) {
@@ -3422,6 +3424,12 @@
               phase: rng() * Math.PI * 2,
               theme: th
             };
+            const count = Math.ceil(p.w / 8) + 2;
+            const table = new Float32Array(count);
+            for (let i = 0; i < count; i++) {
+              table[i] = computeRawTerrainOffset(p, p.x + i * 8);
+            }
+            p.heightOffsets = table;
           }
         });
 
@@ -4927,11 +4935,7 @@
           const bob = Math.sin(time * 4 + g.x * 0.03) * 6;
           ctx.save();
           ctx.translate(g.x, g.y + bob);
-          const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
-          glow.addColorStop(0, 'rgba(56, 189, 248, 0.78)');
-          glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
-          ctx.fillStyle = glow;
-          ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+          if (assets.glowCyan) ctx.drawImage(assets.glowCyan, -24, -24, 48, 48);
 
           ctx.fillStyle = '#38bdf8';
           ctx.strokeStyle = '#e0f2fe';
@@ -4952,11 +4956,7 @@
           ctx.save();
           ctx.translate(hp.x, hp.y + bob);
           ctx.scale(pulse, pulse);
-          const hGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
-          hGlow.addColorStop(0, 'rgba(239, 68, 68, 0.72)');
-          hGlow.addColorStop(1, 'rgba(239, 68, 68, 0)');
-          ctx.fillStyle = hGlow;
-          ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+          if (assets.glowRed) ctx.drawImage(assets.glowRed, -24, -24, 48, 48);
 
           ctx.fillStyle = '#ef4444';
           ctx.strokeStyle = '#fecaca';
@@ -4978,11 +4978,7 @@
           ctx.save();
           ctx.translate(vp.x, vp.y);
           ctx.rotate(Math.sin(time * 8) * 0.16);
-          const vGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
-          vGlow.addColorStop(0, 'rgba(250, 204, 21, 0.85)');
-          vGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
-          ctx.fillStyle = vGlow;
-          ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+          if (assets.glowGold) ctx.drawImage(assets.glowGold, -24, -24, 48, 48);
 
           ctx.fillStyle = '#f59e0b';
           ctx.strokeStyle = '#fef08a';
@@ -5282,14 +5278,12 @@
         ctx.save();
         ctx.translate(e.x + e.w / 2, e.y + e.h);
 
-        // Mini luz circular limpia (sin cajas de sombra)
-        const aura = ctx.createRadialGradient(0, -18, 4, 0, -18, 28);
-        aura.addColorStop(0, `rgba(239, 68, 68, ${auraPulse * 0.45})`);
-        aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(0, -18, 28, 0, Math.PI * 2);
-        ctx.fill();
+        // Mini luz circular pre-renderizada (0 allocations por frame)
+        if (assets.glowRed) {
+          ctx.globalAlpha = auraPulse * 0.65;
+          ctx.drawImage(assets.glowRed, -28, -46, 56, 56);
+          ctx.globalAlpha = 1;
+        }
 
         // Sombra en el suelo
         ctx.fillStyle = 'rgba(20, 10, 4, 0.28)';
@@ -6589,6 +6583,7 @@
       }
 
       function selectZone(zone) {
+        creatorBgRendered = false;
         currentZone = zone;
         const cleared = campaign.clearedByZone[zone.id] || 0;
         const maxAvail = Math.min(zone.levels, cleared + 1);
@@ -6959,6 +6954,7 @@
       }
 
       function resize() {
+        creatorBgRendered = false;
         const rawW = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
         const rawH = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
         canvas.width = rawW;
@@ -6997,17 +6993,34 @@
       }
 
       let lastTs = 0;
+      let creatorBgRendered = false;
+      const splashOverlayEl = document.getElementById('splash-overlay');
       function loop(ts) {
         const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
         lastTs = ts;
 
-        updateGame(dt);
-        ctx.save();
-        ctx.scale(worldScale, worldScale);
-        drawBackground();
-        drawWorld();
-        ctx.restore();
-        if (gameState === 'CREATOR') {
+        if (splashOverlayEl && !splashOverlayEl.classList.contains('hidden')) {
+          requestAnimationFrame(loop);
+          return;
+        }
+
+        if (gameState === 'PLAYING') {
+          creatorBgRendered = false;
+          updateGame(dt);
+          ctx.save();
+          ctx.scale(worldScale, worldScale);
+          drawBackground();
+          drawWorld();
+          ctx.restore();
+        } else if (gameState === 'CREATOR') {
+          if (!creatorBgRendered) {
+            ctx.save();
+            ctx.scale(worldScale, worldScale);
+            drawBackground();
+            drawWorld();
+            ctx.restore();
+            creatorBgRendered = true;
+          }
           drawPreview();
         }
 
