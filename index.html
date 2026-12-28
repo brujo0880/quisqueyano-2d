@@ -236,10 +236,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
-      background: rgba(16, 10, 6, 0.34);
-      backdrop-filter: blur(3px);
-      -webkit-backdrop-filter: blur(3px);
+      padding: 12px;
+      background: rgba(5, 9, 18, 0.72);
       z-index: 20;
     }
 
@@ -252,13 +250,67 @@
       max-width: 700px;
       max-height: 92vh;
       overflow-y: auto;
-      background: rgba(20, 14, 11, 0.76);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 235, 205, 0.22);
-      border-radius: 22px;
-      padding: 20px 24px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255,255,255,0.12);
+      background: rgba(9, 15, 30, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-radius: 20px;
+      padding: 18px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    .glass-card.lobby-card {
+      max-width: 1120px;
+      width: 96vw;
+      padding: 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .lobby-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.16);
+    }
+
+    .lobby-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lobby-brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(253, 224, 71, 0.55);
+    }
+
+    .lobby-brand h1 {
+      font-size: clamp(17px, 2.2vw, 22px);
+      font-weight: 900;
+      color: #f8fafc;
+      line-height: 1.1;
+    }
+
+    .lobby-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      border-top: 1px solid rgba(56, 189, 248, 0.16);
+    }
+
+    .lobby-footer .btn-primary {
+      width: auto;
+      min-width: 240px;
+      margin-top: 0;
+      padding: 11px 22px;
     }
 
     .card-header {
@@ -294,8 +346,8 @@
 
     .creator-grid {
       display: grid;
-      grid-template-columns: 185px 1fr;
-      gap: 20px;
+      grid-template-columns: 210px 1fr;
+      gap: 18px;
       align-items: center;
     }
 
@@ -304,10 +356,11 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at 50% 42%, rgba(255, 198, 115, 0.26), rgba(14, 9, 6, 0.65));
-      border: 1px solid rgba(255, 235, 200, 0.16);
+      background: radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.18), rgba(8, 14, 28, 0.85));
+      border: 1px solid rgba(56, 189, 248, 0.24);
       border-radius: 16px;
       padding: 12px;
+      height: 100%;
     }
 
     #previewCanvas {
@@ -317,14 +370,15 @@
 
     .preview-hint {
       font-size: 11px;
-      color: rgba(255, 238, 215, 0.65);
+      color: rgba(226, 232, 240, 0.75);
       margin-top: 2px;
     }
 
     .options-col {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px 14px;
+      align-items: start;
     }
 
     .opt-group label {
@@ -1949,20 +2003,24 @@
       </div>
     </div>
 
-    <!-- PANTALLA 1: CREADOR DE PERSONAJES Y MAPA DE RD -->
+    <!-- PANTALLA 1: LOBBY WIDESCREEN ESTILO FIVEM -->
     <div id="creator-overlay" class="overlay">
-      <div class="glass-card">
-        <div class="card-header">
-          <span class="badge-do" id="creator-badge">República Dominicana • Mapa Interactivo</span>
-          <h1>Quisqueyano: Aventura 2D</h1>
-          <p>Personaliza tu personaje y elige en el mapa dominicano dónde quieres jugar</p>
-        </div>
+      <div class="glass-card lobby-card">
+        <div class="lobby-topbar">
+          <div class="lobby-brand">
+            <img src="apple-touch-icon.png?v=3" alt="Quisqueyano" />
+            <div>
+              <span class="badge-do" id="creator-badge" style="margin-bottom:3px;">República Dominicana • Mapa Interactivo</span>
+              <h1>Quisqueyano: Aventura 2D</h1>
+            </div>
+          </div>
 
-        <div class="mode-tabs">
-          <button class="mode-tab active" id="tab-char" type="button">👤 Personalizar</button>
-          <button class="mode-tab" id="tab-shop" type="button">🛒 Tienda</button>
-          <button class="mode-tab" id="tab-cards" type="button">🃏 Cartas</button>
-          <button class="mode-tab" id="tab-map" type="button">🗺️ Mapa RD</button>
+          <div class="mode-tabs" style="margin-bottom:0;">
+            <button class="mode-tab active" id="tab-char" type="button">👤 Personalizar</button>
+            <button class="mode-tab" id="tab-shop" type="button">🛒 Tienda</button>
+            <button class="mode-tab" id="tab-cards" type="button">🃏 Cartas</button>
+            <button class="mode-tab" id="tab-map" type="button">🗺️ Mapa RD</button>
+          </div>
         </div>
 
         <div class="creator-grid" id="char-panel">
@@ -2087,13 +2145,16 @@
           <div class="sublevel-row" id="sublevel-row"></div>
         </div>
 
-        <div class="opt-group" style="margin-top:12px;">
-          <label>Dificultad del recorrido</label>
-          <div class="pill-row" id="opt-difficulty"></div>
+        <div class="lobby-footer">
+          <div class="opt-group" style="margin-top:0;">
+            <label>Dificultad del recorrido</label>
+            <div class="pill-row" id="opt-difficulty"></div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btn-install-guide" class="btn-secondary" style="display:none; width:auto; padding:9px 12px; font-size:12px;">📲 Instalar App</button>
+            <button class="btn-primary" id="btn-start-game">¡Jugar en Zona Colonial!</button>
+          </div>
         </div>
-
-        <button class="btn-primary" id="btn-start-game">¡Jugar en Zona Colonial!</button>
-        <button type="button" id="btn-install-guide" class="btn-secondary" style="display:none; margin-top:6px; padding:7px 12px; font-size:12px;">📲 Cómo poner en pantalla de inicio (Pantalla Completa)</button>
       </div>
     </div>
 
