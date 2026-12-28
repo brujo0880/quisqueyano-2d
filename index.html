@@ -2493,10 +2493,10 @@
         { id: 'black_panther', name: '🐾 Black Panther', desc: '⚡ Pulso cinético + agilidad Wakanda.', price: 12000 },
         { id: 'wolverine', name: '🐺 Wolverine', desc: '⚡ Corte de garras +1 ❤️ y +40 🪙.', price: 13500 },
         { id: 'hulk', name: '💚 Hulk', desc: '⚡ Onda Gamma aplastante +75 🪙/gallina.', price: 15000 },
-        { id: 'doctor_strange', name: '🔮 Doctor Strange (VIP)', desc: '⚡ Orbe Místico +45s de tiempo. Solo con Pases VIP.', price: 0, vipCost: 12 },
-        { id: 'scarlet_witch', name: '✨ Bruja Escarlata (VIP)', desc: '⚡ Rayo del Caos +50% monedas. Solo con Pases VIP.', price: 0, vipCost: 15 },
-        { id: 'deadpool', name: '⚔️ Deadpool (VIP)', desc: '⚡ Katana giratoria +20% velocidad. Solo con Pases VIP.', price: 0, vipCost: 20 },
-        { id: 'doctor_doom', name: '🟢 Doctor Doom (VIP)', desc: '⚡ Esfera verde +1 ❤️. Solo con Pases VIP.', price: 0, vipCost: 25 }
+        { id: 'doctor_strange', name: '🔮 Doctor Strange (VIP)', desc: '⚡ Orbe Místico +45s de tiempo. Solo con Pases VIP.', price: 0, vipCost: 6 },
+        { id: 'scarlet_witch', name: '✨ Bruja Escarlata (VIP)', desc: '⚡ Rayo del Caos +50% monedas. Solo con Pases VIP.', price: 0, vipCost: 8 },
+        { id: 'deadpool', name: '⚔️ Deadpool (VIP)', desc: '⚡ Katana giratoria +20% velocidad. Solo con Pases VIP.', price: 0, vipCost: 10 },
+        { id: 'doctor_doom', name: '🟢 Doctor Doom (VIP)', desc: '⚡ Esfera verde +1 ❤️. Solo con Pases VIP.', price: 0, vipCost: 12 }
       ];
 
       const VIP_PASSES_KEY = 'quisqueya_vip_passes_v1';
@@ -3318,21 +3318,21 @@
           }
           return null;
         }
-        [0.34, 0.72].forEach(ratio => {
-          const sp = findOpenSurpriseSpot(Math.round(worldWidth * ratio));
-          if (sp) {
-            boxes.push({
-              x: sp.x,
-              y: sp.y,
-              w: 48,
-              h: 48,
-              surprise: true,
-              hit: false,
-              broken: false,
-              bounceY: 0
-            });
-          }
-        });
+        // 1 Caja sorpresa VIP flotante por partida en zona plana despejada (se rompe al golpearla)
+        const vipRatio = 0.36 + Math.random() * 0.34;
+        const vipSp = findOpenSurpriseSpot(Math.round(worldWidth * vipRatio));
+        if (vipSp) {
+          boxes.push({
+            x: vipSp.x,
+            y: vipSp.y,
+            w: 48,
+            h: 48,
+            surprise: true,
+            hit: false,
+            broken: false,
+            bounceY: 0
+          });
+        }
 
         // Geometría procedural del terreno (dunas, colinas, acantilados) y flora orgánica por región
         assignProceduralTerrain();
