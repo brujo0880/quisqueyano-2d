@@ -7092,7 +7092,7 @@
         if (spCoins) spCoins.textContent = String(walletCoins);
         if (spVip) spVip.textContent = String(vipPasses);
         if (spCards) spCards.textContent = `${unlockedCards.length}/${DOMINICAN_CARDS.length}`;
-        if (spZones) spZones.textContent = `${campaign.unlockedZones}/10`;
+        if (spZones) spZones.textContent = `${Math.min(10, (campaign.unlockedZoneIdx || 0) + 1)}/10`;
 
         // Navegación entre pestañas estilo FiveM
         const navBtns = splash.querySelectorAll('[data-fm-tab]');
